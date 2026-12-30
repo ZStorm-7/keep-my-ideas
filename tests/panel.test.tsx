@@ -19,7 +19,7 @@ const PANE = {
 const USED = { input_tokens: 1200, output_tokens: 300, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
 
 /** Stands in for the engine and for kmi.py. */
-function engine(on: any) {
+function engine(on: any, past: object[] = []) {
   const state = {
     clock: null as any,
     ran: [] as string[][],
@@ -63,6 +63,9 @@ function engine(on: any) {
   on('process.run', (_: unknown, e: any) => {
     const argv: string[] = [...e.argv]
     state.ran.push(argv)
+    if (argv.includes('history')) {
+      return { value: { exitCode: 0, stdout: JSON.stringify(past), stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+    }
     if (argv.some(a => a.endsWith('codex.py'))) {
       const made = { sessions: 1, models: { 'model-x': { input: 1400, output: 10, cacheRead: 100, cacheWrite: 0 } }, limits: [] }
       return { value: { exitCode: 0, stdout: JSON.stringify(made), stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
@@ -280,6 +283,19 @@ test('running the keep-my-ideas skill opens its panel even with auto-open off', 
   await $.session.start({ cwd: '/work', surface: 'desktop', isInteractive: true })
   await $.skill.prompt({ skill: 'keep-my-ideas:keep-my-ideas', text: 'x', frontmatter: {}, source: 'plugin' } as never)
   expect(state.opened).toBe(1)
+})
+
+test('the growth log draws real history entries', async ($, on) => {
+  engine(on, [{ at: 1_800_000_000, event: 'kept', file: 'ideas.md', before: 'Fridays.', after: 'Mondays.' }])
+  await $.session.start({ cwd: '/work', surface: 'desktop', isInteractive: true })
+  await $.command.run({ command: 'ideas-panel', args: '' } as any)
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const ui = await $.ui.mount({ ...PANE, surface })
+    const seen = await text(ui)
+    expect(seen).toMatch(/Growth log/)
+    expect(seen).toMatch(/Kept new · ideas\.md/)
+    await ui.unmount()
+  }
 })
 
 test('ideas come first and the rest is folded away', async ($, on) => {

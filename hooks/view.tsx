@@ -4,6 +4,7 @@ import type { EngineInterface, RenderChildren, RenderInput } from 'claude-code'
 
 import { count, grouped, limitName, minutes, short, spark, tokenLine, wordDiff } from './panel'
 import type { Part } from './panel'
+import { gardenSvg, vineSvg } from './garden'
 import type { Agent, Board, IdeaChange, Run, Tokens } from '../types'
 
 export type Actions = {
@@ -19,26 +20,24 @@ export type Actions = {
   named: (id: string, value: string) => Promise<unknown>
 }
 
-// The panel brings its own warm, light colors, so it looks the same on any app theme.
+// The panel brings its own sage greens, so it looks the same on any app theme.
 const INK = {
-  page: '#fbf4ee',
-  card: '#fffdfb',
-  text: '#1b1a1c',
-  dim: '#6f6870',
-  line: '#eaded6',
-  coral: '#d9482f',
-  blush: '#fbdcdc',
-  apricot: '#ffe3c7',
-  green: '#1c7a43',
-  amber: '#955f00',
-  red: '#b8323b',
-  clay: '#a85636',
-  sand: '#8a6420',
-  blue: '#3563c0',
+  page: '#edf3e8',
+  card: '#fbfcf7',
+  text: '#16301f',
+  dim: '#566a5b',
+  line: '#d3dfca',
+  leaf: '#2f6b45',
+  sprout: '#dcebd0',
+  honey: '#fbeac8',
+  clayWash: '#f5ded0',
+  green: '#1f6f43',
+  amber: '#8a520a',
+  red: '#a63a34',
+  clay: '#9c5b3c',
+  sand: '#7c6a2a',
+  blue: '#2f6273',
 }
-
-const shieldSvg = (on: boolean): string =>
-  `<svg xmlns="http://www.w3.org/2000/svg" width="56" height="64" viewBox="0 0 56 64"><path d="M28 2 52 11v20c0 15-10 25-24 31C14 56 4 46 4 31V11z" fill="${on ? '#ff7a55' : '#d8cfc9'}"/><path d="M17 32l8 8 15-16" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>`
 
 const since = (at: number, now: number): string => {
   const ms = Math.max(0, now - at)
@@ -141,7 +140,7 @@ export function draw(
     )
   }
 
-  const heading = (title: string, note?: string, color: string = INK.amber) => (
+  const heading = (title: string, note?: string, color: string = INK.leaf) => (
     <Box justifyContent="space-between" gap={1}>
       <Text bold color={color}>
         {title}
@@ -150,12 +149,6 @@ export function draw(
     </Box>
   )
 
-  const block = (title: string, note: string | undefined, children: RenderChildren, color?: string) => (
-    <Box flexDirection="column">
-      {heading(title, note, color)}
-      {children}
-    </Box>
-  )
 
   const big = (value: string, label: string, color: string = INK.text) => (
     <Box flexDirection="column" flexGrow={1}>
@@ -166,14 +159,23 @@ export function draw(
     </Box>
   )
 
-  const card = (border: string, children: RenderChildren) => (
-    <Box flexDirection="column" borderStyle="round" borderColor={border} backgroundColor={INK.card} paddingX={1}>
+  const card = (border: string, children: RenderChildren, fill: string = INK.card) => (
+    <Box flexDirection="column" borderStyle="round" borderColor={border} backgroundColor={fill} paddingX={1} paddingY={1}>
       {children}
     </Box>
   )
 
+  const block = (title: string, note: string | undefined, children: RenderChildren, color?: string) =>
+    card(
+      INK.line,
+      <Box flexDirection="column">
+        {heading(title, note, color)}
+        {children}
+      </Box>,
+    )
+
   const side = (label: string, parts: Part[], mark: string) => (
-    <Box flexDirection="column">
+    <Box flexDirection="column" borderStyle="round" borderColor={INK.line} paddingX={1}>
       <Text bold color={INK.dim}>
         {label}
       </Text>
@@ -194,8 +196,8 @@ export function draw(
     return (
       <Box flexDirection="column" marginTop={1} gap={1}>
         <Text bold color={INK.text}>{`Changed in ${one.file}`}</Text>
-        {side('BEFORE', words.before, INK.blush)}
-        {side('AFTER', words.after, INK.apricot)}
+        {side('YOUR WORDS', words.before, INK.sprout)}
+        {side('NOW IN THE FILE', words.after, INK.honey)}
         {shown !== null && (
           <Box flexDirection="column">
             {dim('Restoring will change these lines:')}
@@ -218,7 +220,7 @@ export function draw(
   }
 
   const eventWord = (event: string): [string, string, string] =>
-    event === 'restored' ? ['↺', INK.green, 'Restored'] : event === 'kept' ? ['✓', INK.blue, 'Kept new'] : ['!', INK.coral, 'Changed']
+    event === 'restored' ? ['↺', INK.green, 'Restored'] : event === 'kept' ? ['✓', INK.blue, 'Kept new'] : ['●', INK.amber, 'Changed']
 
   // Usage: rings with large numbers in the apps, bars in the terminal.
   const shares: { name: string; percent: number; color: string; note: string }[] = [
@@ -346,6 +348,11 @@ export function draw(
   ].filter(Boolean)
 
   const files = b.protected.length
+  const base = (path: string) => path.split('/').pop() ?? path
+  const plants = b.protected.map(path => ({
+    name: base(path),
+    changed: b.ideas.some(one => one.file === path),
+  }))
   const summary = [
     errors.length > 0 && `${b.problems.length} error(s)`,
     running > 0 && `${running} agent(s) working`,
@@ -354,33 +361,42 @@ export function draw(
 
   return (
     <Box flexDirection="column" gap={1} paddingX={1} paddingY={1} backgroundColor={INK.page}>
-      <Box flexDirection="column">
-        <Text color={INK.dim}>YOUR IDEAS, YOUR CALL</Text>
-        <Box>
-          <Text bold size="title" color={INK.text}>
-            {'Your ideas, '}
+      {Svg ? (
+        <Svg
+          source={gardenSvg(plants)}
+          alt={`Your ideas, still yours. ${files} protected, ${needs} waiting for you.`}
+        />
+      ) : (
+        <Box flexDirection="column">
+          <Text bold color={INK.text}>
+            {'Your ideas, still yours.'}
           </Text>
-          <Text bold italic size="title" color={INK.coral}>
-            still yours.
-          </Text>
+          <Box gap={1}>
+            {plants.map(plant => (
+              <Text color={plant.changed ? INK.amber : INK.green}>{plant.changed ? '❦' : '♣'}</Text>
+            ))}
+          </Box>
         </Box>
+      )}
+      <Box justifyContent="space-between" gap={1}>
+        <Text bold color={INK.text}>{`${files} file${files === 1 ? '' : 's'} protected`}</Text>
         <Text color={INK.dim} wrap="truncate-end">
-          ● Live · {ago < 4000 ? 'updated just now' : `updated ${minutes(ago)} ago`}
+          ● {ago < 4000 ? 'updated just now' : `updated ${minutes(ago)} ago`}
         </Text>
       </Box>
 
       {card(
-        needs > 0 ? INK.coral : INK.line,
+        needs > 0 ? INK.amber : INK.line,
         <Box flexDirection="column">
           <Box gap={1} flexWrap="wrap">
-            <Text bold color={needs > 0 ? INK.coral : INK.green}>
-              {needs > 0 ? '! Needs your review' : '✓ Nothing to review'}
+            <Text bold color={needs > 0 ? INK.amber : INK.green}>
+              {needs > 0 ? '❦ Needs your review' : '✓ Nothing to review'}
             </Text>
             {needs > 0 && (
-              <Text color={INK.coral} backgroundColor={INK.blush}>{` ${needs} change${needs > 1 ? 's' : ''} detected `}</Text>
+              <Text color={INK.amber} backgroundColor={INK.honey}>{` ${needs} change${needs > 1 ? 's' : ''} detected `}</Text>
             )}
           </Box>
-          {needs === 0 && dim(files > 0 ? 'Your ideas are as you left them' : 'Nothing is being watched yet.')}
+          {needs === 0 && dim(files > 0 ? 'Your ideas are as you left them' : 'Ask: protect my ideas in PLAN.md')}
           {b.ideasNote !== '' && dim(b.ideasNote)}
           {b.ideas.map(idea)}
           <Box justifyContent="flex-end">
@@ -389,50 +405,30 @@ export function draw(
         </Box>,
       )}
 
-      {card(
-        INK.line,
-        <Box flexDirection="column">
-          <Text bold color={INK.text}>
-            Protection status
-          </Text>
-          <Box justifyContent="space-between" gap={1}>
-            <Box flexDirection="column">
-              <Text bold size="title" tabular color={INK.text}>{`${files} file${files === 1 ? '' : 's'} protected`}</Text>
-              {b.protected.slice(0, 4).map(file => dim(short(file, 48)))}
-              {files > 4 && dim(`and ${files - 4} more`)}
-              {files === 0 && dim('Ask: protect my ideas in PLAN.md')}
-            </Box>
-            {Svg && <Svg source={shieldSvg(files > 0)} width={56} height={64} alt={files > 0 ? 'protection on' : 'protection off'} />}
-          </Box>
-          {dim('Works with Claude Code · Gemini CLI · Codex')}
-        </Box>,
-      )}
+      {b.history.length > 0 &&
+        card(
+          INK.line,
+          <Box flexDirection="column">
+            <Text bold color={INK.text}>
+              Growth log
+            </Text>
+            {b.history.slice(0, 4).map(entry => {
+              const [mark, color, word] = eventWord(entry.event)
 
-      {card(
-        INK.line,
-        <Box flexDirection="column">
-          <Text bold color={INK.text}>
-            Recent checks
-          </Text>
-          {needs === 0 && files > 0 && say('✓ No changes waiting', INK.green)}
-          {b.history.slice(0, 4).map(h => {
-            const [mark, color, word] = eventWord(h.event)
-
-            return (
-              <Box flexDirection="column">
-                <Box justifyContent="space-between" gap={1}>
-                  <Text bold color={color} wrap="truncate-end">{`${mark} ${word} · ${h.file}`}</Text>
-                  {dim(since(h.at * 1000, now))}
+              return (
+                <Box flexDirection="column" marginTop={1}>
+                  <Box justifyContent="space-between" gap={1}>
+                    <Text bold color={color} wrap="truncate-end">{`${mark} ${word} · ${entry.file}`}</Text>
+                    {dim(since(entry.at * 1000, now))}
+                  </Box>
+                  <Text color={INK.dim} wrap="truncate-end">
+                    {entry.event === 'restored' ? entry.before : entry.after}
+                  </Text>
                 </Box>
-                <Text color={INK.dim} wrap="truncate-end">
-                  {`  ${h.event === 'restored' ? h.before : h.after}`}
-                </Text>
-              </Box>
-            )
-          })}
-          {b.history.length === 0 && dim('No changes recorded yet.')}
-        </Box>,
-      )}
+              )
+            })}
+          </Box>,
+        )}
 
       <Box flexDirection="column">
         <Button key="details" label={`${b.details ? '▾' : '▸'} Session details`} plain onPress={act.toggle} />
@@ -634,7 +630,8 @@ export function draw(
         </Box>
       )}
 
-      {dim('Saved copies stay in your project folder.')}
+      {Svg && <Svg source={vineSvg()} alt="a vine" />}
+      {dim('Saved copies stay in your project folder. Works with Claude Code, Gemini CLI and Codex.')}
     </Box>
   )
 }
