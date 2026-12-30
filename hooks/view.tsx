@@ -2,10 +2,14 @@
 // and every state has a mark and a word as well as a color.
 import type { EngineInterface, RenderChildren, RenderInput } from 'claude-code'
 
-import { count, grouped, limitName, minutes, short, spark, tokenLine } from './panel'
+import { count, grouped, limitName, minutes, short, spark, tokenLine, wordDiff } from './panel'
+import type { Part } from './panel'
 import type { Agent, Board, IdeaChange, Run, Tokens } from '../types'
 
 export type Actions = {
+  preview: (id: string) => Promise<unknown>
+  cancel: () => Promise<unknown>
+  toggle: () => Promise<unknown>
   restore: (id: string) => Promise<unknown>
   keep: (id: string) => Promise<unknown>
   clear: () => Promise<unknown>
@@ -15,21 +19,31 @@ export type Actions = {
   named: (id: string, value: string) => Promise<unknown>
 }
 
-// The panel brings its own colors, so it looks the same on a light or a dark app.
+// The panel brings its own warm, light colors, so it looks the same on any app theme.
 const INK = {
-  page: '#0c0c0f',
-  text: '#e6e6ea',
-  dim: '#85858f',
-  line: '#2c2c34',
-  bar: '#4b2fb8',
-  barText: '#e9e2ff',
-  pink: '#e0559b',
-  green: '#46d17c',
-  amber: '#e8b339',
-  red: '#e5535b',
-  clay: '#c57b5f',
-  sand: '#e8c9a0',
-  blue: '#6ea8fe',
+  page: '#fbf4ee',
+  card: '#fffdfb',
+  text: '#1b1a1c',
+  dim: '#6f6870',
+  line: '#eaded6',
+  coral: '#d9482f',
+  blush: '#fbdcdc',
+  apricot: '#ffe3c7',
+  green: '#1c7a43',
+  amber: '#955f00',
+  red: '#b8323b',
+  clay: '#a85636',
+  sand: '#8a6420',
+  blue: '#3563c0',
+}
+
+const shieldSvg = (on: boolean): string =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="56" height="64" viewBox="0 0 56 64"><path d="M28 2 52 11v20c0 15-10 25-24 31C14 56 4 46 4 31V11z" fill="${on ? '#ff7a55' : '#d8cfc9'}"/><path d="M17 32l8 8 15-16" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+
+const since = (at: number, now: number): string => {
+  const ms = Math.max(0, now - at)
+
+  return ms < 3_600_000 ? `${minutes(ms)} ago` : ms < 86_400_000 ? `${Math.floor(ms / 3_600_000)}h ago` : `${Math.floor(ms / 86_400_000)}d ago`
 }
 
 const STATUS: Record<string, [string, string, string]> = {
@@ -152,29 +166,59 @@ export function draw(
     </Box>
   )
 
-  const idea = (one: IdeaChange) => (
-    <Box flexDirection="column" marginTop={1}>
-      <Text bold color={INK.text}>
-        ✎ Changed in {one.file}
-      </Text>
-      <Box gap={1}>
-        <Box width={5} flexShrink={0}>
-          {dim('Yours')}
-        </Box>
-        {say(one.before, INK.green)}
-      </Box>
-      <Box gap={1}>
-        <Box width={5} flexShrink={0}>
-          {dim('Now')}
-        </Box>
-        {say(one.after ?? '(removed)', INK.sand)}
-      </Box>
-      <Box gap={1} justifyContent="flex-end">
-        <Button key={`restore-${one.id}`} label="Restore mine" variant="primary" onPress={() => act.restore(one.id)} />
-        <Button key={`keep-${one.id}`} label="Keep new" onPress={() => act.keep(one.id)} />
-      </Box>
+  const card = (border: string, children: RenderChildren) => (
+    <Box flexDirection="column" borderStyle="round" borderColor={border} backgroundColor={INK.card} paddingX={1}>
+      {children}
     </Box>
   )
+
+  const side = (label: string, parts: Part[], mark: string) => (
+    <Box flexDirection="column">
+      <Text bold color={INK.dim}>
+        {label}
+      </Text>
+      <Text color={INK.text}>
+        {parts.map(part => (
+          <Text bold={part.changed} color={INK.text} backgroundColor={part.changed ? mark : undefined}>
+            {part.text}
+          </Text>
+        ))}
+      </Text>
+    </Box>
+  )
+
+  const idea = (one: IdeaChange) => {
+    const words = wordDiff(one.before, one.after ?? '(removed)')
+    const shown = b.preview?.id === one.id ? b.preview : null
+
+    return (
+      <Box flexDirection="column" marginTop={1} gap={1}>
+        <Text bold color={INK.text}>{`Changed in ${one.file}`}</Text>
+        {side('BEFORE', words.before, INK.blush)}
+        {side('AFTER', words.after, INK.apricot)}
+        {shown !== null && (
+          <Box flexDirection="column">
+            {dim('Restoring will change these lines:')}
+            {shown.lines.map(line => (
+              <Text color={line.startsWith('+') ? INK.green : line.startsWith('-') ? INK.red : INK.dim}>{line || ' '}</Text>
+            ))}
+          </Box>
+        )}
+        <Box gap={1} flexWrap="wrap">
+          {shown === null ? (
+            <Button key={`restore-${one.id}`} label="Restore mine" variant="primary" onPress={() => act.preview(one.id)} />
+          ) : (
+            <Button key={`confirm-${one.id}`} label="Confirm restore" variant="primary" onPress={() => act.restore(one.id)} />
+          )}
+          {shown !== null && <Button key={`cancel-${one.id}`} label="Cancel" onPress={act.cancel} />}
+          <Button key={`keep-${one.id}`} label="Keep new" onPress={() => act.keep(one.id)} />
+        </Box>
+      </Box>
+    )
+  }
+
+  const eventWord = (event: string): [string, string, string] =>
+    event === 'restored' ? ['↺', INK.green, 'Restored'] : event === 'kept' ? ['✓', INK.blue, 'Kept new'] : ['!', INK.coral, 'Changed']
 
   // Usage: rings with large numbers in the apps, bars in the terminal.
   const shares: { name: string; percent: number; color: string; note: string }[] = [
@@ -301,34 +345,107 @@ export function draw(
     b.codex.sessions === 0 && 'Codex',
   ].filter(Boolean)
 
+  const files = b.protected.length
+  const summary = [
+    errors.length > 0 && `${b.problems.length} error(s)`,
+    running > 0 && `${running} agent(s) working`,
+    b.goals.length > 0 && `goals ${done}/${b.goals.length}`,
+  ].filter(Boolean)
+
   return (
-    <Box flexDirection="column" gap={1} paddingX={1} paddingY={1} backgroundColor={INK.page} mono>
-      <Box justifyContent="space-between" gap={1} paddingX={1} backgroundColor={INK.bar}>
-        <Text bold color={INK.barText}>
-          Keep My Ideas
-        </Text>
-        <Text color={INK.barText} wrap="truncate-end">
+    <Box flexDirection="column" gap={1} paddingX={1} paddingY={1} backgroundColor={INK.page}>
+      <Box flexDirection="column">
+        <Text color={INK.dim}>YOUR IDEAS, YOUR CALL</Text>
+        <Box>
+          <Text bold size="title" color={INK.text}>
+            {'Your ideas, '}
+          </Text>
+          <Text bold italic size="title" color={INK.coral}>
+            still yours.
+          </Text>
+        </Box>
+        <Text color={INK.dim} wrap="truncate-end">
           ● Live · {ago < 4000 ? 'updated just now' : `updated ${minutes(ago)} ago`}
         </Text>
       </Box>
 
-      <Box flexDirection="column" borderStyle="round" borderColor={needs > 0 ? INK.pink : INK.line} paddingX={1}>
-        <Text bold color={needs > 0 ? INK.pink : INK.green}>
-          {needs > 0 ? `▶ Needs you (${needs})` : '✓ Needs you: nothing'}
-        </Text>
-        {needs === 0 && dim('Your ideas are as you left them')}
-        {b.ideasNote !== '' && dim(b.ideasNote)}
-        {b.ideas.map(idea)}
-        <Box justifyContent="flex-end">
-          <Button key="refresh" label="Check again" plain dimColor onPress={act.refresh} />
-        </Box>
+      {card(
+        needs > 0 ? INK.coral : INK.line,
+        <Box flexDirection="column">
+          <Box gap={1} flexWrap="wrap">
+            <Text bold color={needs > 0 ? INK.coral : INK.green}>
+              {needs > 0 ? '! Needs your review' : '✓ Nothing to review'}
+            </Text>
+            {needs > 0 && (
+              <Text color={INK.coral} backgroundColor={INK.blush}>{` ${needs} change${needs > 1 ? 's' : ''} detected `}</Text>
+            )}
+          </Box>
+          {needs === 0 && dim(files > 0 ? 'Your ideas are as you left them' : 'Nothing is being watched yet.')}
+          {b.ideasNote !== '' && dim(b.ideasNote)}
+          {b.ideas.map(idea)}
+          <Box justifyContent="flex-end">
+            <Button key="refresh" label="Check again" plain dimColor onPress={act.refresh} />
+          </Box>
+        </Box>,
+      )}
+
+      {card(
+        INK.line,
+        <Box flexDirection="column">
+          <Text bold color={INK.text}>
+            Protection status
+          </Text>
+          <Box justifyContent="space-between" gap={1}>
+            <Box flexDirection="column">
+              <Text bold size="title" tabular color={INK.text}>{`${files} file${files === 1 ? '' : 's'} protected`}</Text>
+              {b.protected.slice(0, 4).map(file => dim(short(file, 48)))}
+              {files > 4 && dim(`and ${files - 4} more`)}
+              {files === 0 && dim('Ask: protect my ideas in PLAN.md')}
+            </Box>
+            {Svg && <Svg source={shieldSvg(files > 0)} width={56} height={64} alt={files > 0 ? 'protection on' : 'protection off'} />}
+          </Box>
+          {dim('Works with Claude Code · Gemini CLI · Codex')}
+        </Box>,
+      )}
+
+      {card(
+        INK.line,
+        <Box flexDirection="column">
+          <Text bold color={INK.text}>
+            Recent checks
+          </Text>
+          {needs === 0 && files > 0 && say('✓ No changes waiting', INK.green)}
+          {b.history.slice(0, 4).map(h => {
+            const [mark, color, word] = eventWord(h.event)
+
+            return (
+              <Box flexDirection="column">
+                <Box justifyContent="space-between" gap={1}>
+                  <Text bold color={color} wrap="truncate-end">{`${mark} ${word} · ${h.file}`}</Text>
+                  {dim(since(h.at * 1000, now))}
+                </Box>
+                <Text color={INK.dim} wrap="truncate-end">
+                  {`  ${h.event === 'restored' ? h.before : h.after}`}
+                </Text>
+              </Box>
+            )
+          })}
+          {b.history.length === 0 && dim('No changes recorded yet.')}
+        </Box>,
+      )}
+
+      <Box flexDirection="column">
+        <Button key="details" label={`${b.details ? '▾' : '▸'} Session details`} plain onPress={act.toggle} />
+        {summary.length > 0 && dim(summary.join(' · '))}
       </Box>
 
-      <Box gap={2} flexWrap="wrap">
-        {big(`${running}`, 'agents working', running > 0 ? INK.green : INK.text)}
-        {big(tokens > 0 ? count(tokens) : '—', 'tokens')}
-        {b.cost !== null && big(`$${b.cost.toFixed(2)}`, 'est. cost')}
-      </Box>
+      {b.details && (
+        <Box flexDirection="column" gap={1}>
+          <Box gap={2} flexWrap="wrap">
+            {big(`${running}`, 'agents working', running > 0 ? INK.green : INK.text)}
+            {big(tokens > 0 ? count(tokens) : '—', 'tokens')}
+            {b.cost !== null && big(`$${b.cost.toFixed(2)}`, 'est. cost')}
+          </Box>
 
       {block(
         'Usage',
@@ -514,6 +631,10 @@ export function draw(
 
       {quiet.length > 0 && dim(`Nothing yet in: ${quiet.join(', ')}.`)}
       {b.shot.target === '' && dim('Screenshots before and after: /ideas-shot followed by a page or file.')}
+        </Box>
+      )}
+
+      {dim('Saved copies stay in your project folder.')}
     </Box>
   )
 }

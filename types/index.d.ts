@@ -2,6 +2,10 @@ export type Tokens = { input: number; output: number; cacheRead: number; cacheWr
 
 export type IdeaChange = { id: string; file: string; before: string; after: string | null }
 
+export type HistoryEntry = { at: number; event: string; file: string; before: string; after: string }
+
+export type Preview = { id: string; lines: string[] }
+
 export type Agent = { id: string; name: string; status: string; task: string; model: string; tokens: number; startedAt: number; samples: number[] }
 
 export type Goal = { id: string; text: string; status: string }
@@ -58,6 +62,12 @@ export type Board = {
   beat: number
   updatedAt: number
   context: number | null
+  protected: string[]
+  history: HistoryEntry[]
+  /** The restore the user is looking at before confirming it. */
+  preview: Preview | null
+  /** Whether everything that is not about ideas is unfolded. */
+  details: boolean
 }
 
 declare module 'claude-code' {

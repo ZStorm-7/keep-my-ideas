@@ -312,5 +312,133 @@ class KeepMyIdeas(unittest.TestCase):
         self.assertNotIn("decision", out)
 
 
+class GitHooks(unittest.TestCase):
+    """setup git in the layouts where .git is not a plain folder."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.base = os.path.realpath(folder.name)
+        self.repo = os.path.join(self.base, "repo")
+        self.env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull,
+                        GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.test",
+                        GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.test")
+        self.git(self.base, "init", "-q", self.repo)
+        self.git(self.repo, "commit", "-q", "--allow-empty", "-m", "start")
+
+    def git(self, cwd, *args):
+        return subprocess.run(["git", "-C", cwd, *args], env=self.env, capture_output=True, text=True)
+
+    def kmi(self, project, *args):
+        return subprocess.run([sys.executable, SCRIPT, "--project", project, *args],
+                              env=self.env, capture_output=True, text=True)
+
+    def guarded(self, project):
+        with open(os.path.join(project, "ideas.md"), "w") as handle:
+            handle.write("- No ads\n")
+        self.assertEqual(self.kmi(project, "protect", "ideas.md").returncode, 0)
+        ran = self.kmi(project, "setup", "git")
+        self.assertEqual(ran.returncode, 0, ran.stderr)
+        with open(os.path.join(project, "ideas.md"), "w") as handle:
+            handle.write("- Ads\n")
+        self.assertNotEqual(self.git(project, "commit", "--allow-empty", "-m", "x").returncode, 0)
+
+    def test_linked_worktree(self):
+        tree = os.path.join(self.base, "tree")
+        self.git(self.repo, "worktree", "add", "-q", tree)
+        self.guarded(tree)
+
+    def test_hooks_path_inside_the_repository(self):
+        self.git(self.repo, "config", "core.hooksPath", ".githooks")
+        self.guarded(self.repo)
+
+    def test_shared_hooks_path_is_left_alone(self):
+        shared = os.path.join(self.base, "shared")
+        os.mkdir(shared)
+        self.git(self.repo, "config", "core.hooksPath", shared)
+        ran = self.kmi(self.repo, "setup", "git")
+        self.assertNotEqual(ran.returncode, 0)
+        self.assertEqual(os.listdir(shared), [])
+
+
+PLAN = "# Plan\n\n- No accounts, ever <!-- keep -->\n- Dark mode by default\n\n## Money <!-- keep -->\n- No ads\n"
+
+
+class LockHistoryPreview(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = folder.name
+        self.write(PLAN)
+
+    def write(self, text):
+        with open(os.path.join(self.root, "p.md"), "w") as handle:
+            handle.write(text)
+
+    def read(self):
+        with open(os.path.join(self.root, "p.md")) as handle:
+            return handle.read()
+
+    def kmi(self, *args, stdin=None):
+        return subprocess.run([sys.executable, SCRIPT, "--project", self.root, *args],
+                              input=stdin, capture_output=True, text=True)
+
+    def changes(self):
+        return json.loads(self.kmi("status", "--json").stdout)["changes"]
+
+    def test_only_marked_ideas_and_their_children_are_watched(self):
+        self.assertEqual(self.kmi("protect", "--only-marked", "p.md").returncode, 0)
+        self.write(PLAN.replace("Dark mode by default", "Light mode"))
+        self.assertEqual(self.changes(), [])
+        self.write(PLAN.replace("Dark mode by default", "Light mode").replace("No ads", "Some ads"))
+        self.assertEqual([c["before"] for c in self.changes()], ["- No ads"])
+        self.kmi("restore", "all")
+        self.assertIn("- No ads", self.read())
+        self.assertIn("Light mode", self.read())
+
+    def test_removing_a_marker_is_a_change(self):
+        self.kmi("protect", "--only-marked", "p.md")
+        self.write(PLAN.replace("ever <!-- keep -->", "ever"))
+        self.assertEqual(len(self.changes()), 1)
+
+    def test_a_marker_added_between_replies_is_protected(self):
+        self.kmi("protect", "--only-marked", "p.md")
+        marked = PLAN.replace("by default", "by default <!-- keep -->")
+        self.write(marked)
+        self.kmi("hook-prompt", stdin="{}")
+        self.write(marked.replace("Dark mode", "Light mode"))
+        self.assertEqual(len(self.changes()), 1)
+
+    def test_nothing_marked_is_refused_and_the_mode_cannot_be_weakened(self):
+        self.write("- plain\n")
+        self.assertNotEqual(self.kmi("protect", "--only-marked", "p.md").returncode, 0)
+        self.write(PLAN)
+        self.kmi("protect", "p.md")
+        self.assertNotEqual(self.kmi("protect", "--only-marked", "p.md").returncode, 0)
+
+    def test_preview_changes_nothing_and_matches_the_restore(self):
+        self.kmi("protect", "p.md")
+        changed = PLAN.replace("No ads", "Some ads").replace("Dark mode", "Light mode")
+        self.write(changed)
+        out = self.kmi("restore", "--dry-run", "all").stdout
+        self.assertIn("-- Some ads", out)
+        self.assertIn("+- No ads", out)
+        self.assertEqual(self.read(), changed)
+        one = self.changes()[0]["id"]
+        self.assertEqual(self.kmi("restore", "--dry-run", one).returncode, 0)
+        self.assertEqual(self.read(), changed)
+        self.assertNotEqual(self.kmi("keep", "--dry-run", "all").returncode, 0)
+        self.assertEqual(len(self.changes()), 2)
+
+    def test_history_records_what_happened(self):
+        self.kmi("protect", "p.md")
+        self.kmi("hook-prompt", stdin="{}")
+        self.write(PLAN.replace("No ads", "Some ads"))
+        self.kmi("hook-stop", stdin='{"session_id": "s"}')
+        self.kmi("restore", "all")
+        entries = json.loads(self.kmi("history", "--json").stdout)
+        self.assertEqual([e["event"] for e in entries], ["restored", "changed"])
+
+
 if __name__ == "__main__":
     unittest.main()

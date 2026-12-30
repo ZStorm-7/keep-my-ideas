@@ -15,7 +15,7 @@ Nothing is installed and none of your files are touched.
 curl -fsSL https://raw.githubusercontent.com/ZStorm-7/keep-my-ideas/main/scripts/kmi.py | python3 - demo
 ```
 
-**Status:** early version 0.10, being tested by its author. Free and open source under the [MIT license](LICENSE).
+**Status:** early version 0.11, being tested by its author. Free and open source under the [MIT license](LICENSE).
 
 ## Install
 One command gives you `kmi` and, if Claude Code is there, the plugin. [Read the script](install.sh) first if you like.
@@ -36,7 +36,7 @@ claude plugin marketplace add ZStorm-7/keep-my-ideas
 claude plugin install keep-my-ideas@keep-my-ideas
 ```
 
-Then start a new Claude Code session. While the repository is private, only people with access can install it.
+Then start a new Claude Code session.
 
 ### Gemini CLI, Codex and other agents
 Get a copy that stays in one place, then run `setup` from your project folder:
@@ -105,9 +105,15 @@ In a terminal, `kmi init` finds your rules and plan files, asks which to protect
 
 Each heading or bullet, sub-bullets included, counts as one idea. Plain paragraphs separated by blank lines count too, except directly under a heading, where they belong to the heading's idea. Changes to bullet style, list numbers and line wrapping are ignored. New lines are listed as a note. A change you made between replies is noted, not questioned. A deleted or renamed file counts as one change. You are reminded once about an unanswered change. `restore all` and `keep all` answer everything at once. Files worth protecting: `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `PLAN.md`.
 
+## Lock a single idea
+Put `<!-- keep -->` at the end of an idea, then run `kmi protect --only-marked PLAN.md` (or ask your agent to). Only marked ideas are watched; a marked heading or bullet covers everything under it. Removing a marker counts as a change. In the pull request check, use `only-marked: "true"`.
+
+## History and preview
+`kmi history` lists when ideas changed and what you kept or restored. `kmi restore --dry-run <id>` shows what a restore would change. In the panel, **Restore mine** shows that preview first.
+
 ## The panel
-It opens when a skill runs, or when you type `/ideas-panel`. `/ideas-panel auto off` stops the automatic opening. It shows:
-- **Needs you:** changed ideas with **Restore mine** and **Keep new** buttons, plus failed tools, agents and replies.
+The panel is part of the `keep-my-ideas` skill: running `/keep-my-ideas` opens it, and so does `/ideas-panel`. It also opens when another skill runs; `/ideas-panel auto off` stops that. It leads with your ideas: what needs review, which files are protected and recent changes. Everything else is folded under **Session details**. It shows:
+- **Needs you:** changed ideas with **Restore mine** and **Keep new** buttons. Failed tools, agents and replies are listed separately under **Errors**.
 - **Goals:** progress through Claude's task list, when it makes one.
 - **Agents:** status, task, latest step, token trend, model and tokens. You can rename them.
 - **File changes:** lines added and removed per file.
@@ -120,6 +126,7 @@ It opens when a skill runs, or when you type `/ideas-panel`. `/ideas-panel auto 
 The panel needs a Claude Code version that supports mods (tests pass on 2.1.332 and 2.1.358; seen on screen only on 2.1.358). Mods can also be switched off for your account; the idea check still works then. The panel hides common kinds of keys and passwords, but not every possible secret. It has been checked on screen in a terminal, not yet in the desktop app.
 
 ## Limits
+- Saved copies stay in your project folder. When an idea changes, the before and after text is given to your AI agent to explain, so it goes wherever your agent sends text.
 - It watches only files you protect, not chat memory.
 - New lines are listed but not judged: it cannot tell whether one contradicts an idea.
 - Reordering ideas under the same heading is not reported, even in a numbered list where the order may matter.
