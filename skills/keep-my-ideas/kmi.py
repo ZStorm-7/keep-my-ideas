@@ -200,6 +200,8 @@ def changed_words(change):
 def shown(change):
     """(before, after) as the user should read them."""
     before, after = change["old"], change["new"]
+    if change.get("unreadable"):
+        return before, "(file is no longer UTF-8 text)"
     if change.get("missing"):
         return before, "(file missing: deleted or renamed)"
     after = "(removed)" if after is None else after
@@ -221,6 +223,39 @@ def read_text(path):
             return handle.read()
     except FileNotFoundError:
         return ""
+    except UnicodeDecodeError:
+        raise ValueError(f"{os.path.basename(path)} is not UTF-8 text. Save it as UTF-8 and try again.") from None
+
+
+def read_document(path):
+    """A protected file as it is now. One that stopped being UTF-8 still gets compared."""
+    try:
+        with open(path, encoding="utf-8", errors="replace", newline="") as handle:
+            return handle.read()
+    except FileNotFoundError:
+        return ""
+
+
+def is_utf8(path):
+    try:
+        read_text(path)
+    except ValueError:
+        return False
+    return True
+
+
+def find_root(start):
+    """The nearest folder at or above start that has protected files, within the same project."""
+    here = os.path.abspath(start)
+    home = os.path.abspath(os.path.expanduser("~"))
+    while True:
+        if os.path.isfile(os.path.join(here, STATE_DIR, "state.json")):
+            return here
+        parent = os.path.dirname(here)
+        # A repository is its own project, and the home folder must not claim everything inside it.
+        if os.path.exists(os.path.join(here, ".git")) or parent in (here, home):
+            return os.path.abspath(start)
+        here = parent
 
 
 def write_text(path, text):
@@ -234,8 +269,9 @@ def write_text(path, text):
 
 
 class Store:
-    def __init__(self, root):
+    def __init__(self, root, base=None):
         self.root = os.path.abspath(root)
+        self.base = os.path.abspath(base or root)  # where file names typed by the user start from
         self.path = os.path.join(self.root, STATE_DIR, "state.json")
         raw = read_text(self.path)
         self.files = json.loads(raw)["files"] if raw else {}
@@ -264,6 +300,9 @@ class Store:
                 count = len(split_ideas(baseline))
                 return [{"i": 0, "j": None, "old": f"(the whole file, {count} ideas)", "new": None,
                          "moved": None, "missing": True}]
+            if not is_utf8(self.full(key)):
+                return [{"i": 0, "j": None, "old": "(your saved version)", "new": None, "moved": None,
+                         "missing": True, "unreadable": True}]
             current = read_text(self.full(key))
         return compare(baseline, current)[2]
 
@@ -278,6 +317,8 @@ class Store:
     def absorb(self):
         """With nothing waiting for an answer, remember the file as it is now."""
         for key, entry in self.files.items():
+            if not is_utf8(self.full(key)):
+                continue
             current = read_text(self.full(key))
             if current != entry["baseline"] and not self.changes(key):
                 entry["baseline"] = current
@@ -329,8 +370,13 @@ def restore(store, key, change):
     path = store.full(key)
     baseline = store.files[key]["baseline"]
     if change.get("missing"):
+        backup = None
+        if change.get("unreadable"):  # copy the bytes, so nothing is lost
+            backup = os.path.join(store.root, STATE_DIR, "backups", f"{time.time_ns()}-{os.path.basename(path)}")
+            os.makedirs(os.path.dirname(backup), exist_ok=True)
+            shutil.copyfile(path, backup)
         write_text(path, baseline)
-        return None
+        return backup
     current = read_text(path)
     old, new, changes, mapping = compare(baseline, current)
     backup = os.path.join(store.root, STATE_DIR, "backups",
@@ -367,7 +413,7 @@ def clip(text):
 
 def hook_prompt(store):
     for key, entry in store.files.items():
-        entry["turn_start"] = read_text(store.full(key)) if os.path.exists(store.full(key)) else None
+        entry["turn_start"] = read_document(store.full(key)) if os.path.exists(store.full(key)) else None
         entry["interrupted"] = entry.get("open", False)  # the last reply never reached the end
         entry["open"] = True
     if store.files:
@@ -399,7 +445,7 @@ def hook_stop(store, event, agent="claude"):
             else:
                 ask.append((ident, key, change, ident in earlier))
         if start is not None and os.path.exists(store.full(key)):
-            added += [(key, x) for x in additions(start, read_text(store.full(key)))]
+            added += [(key, x) for x in additions(start, read_document(store.full(key)))]
     store.absorb()
     store.save()
 
@@ -658,7 +704,11 @@ def init(store, yes):
     for name in new:
         if agreed(f"Protect {name}?"):
             key = store.key(name, store.root)
-            text = read_text(store.full(key))
+            try:
+                text = read_text(store.full(key))
+            except ValueError as error:
+                print(f"Skipped: {error}")
+                continue
             store.files[key] = {"baseline": text}
             store.save()
             print(f"Protected {key} ({len(split_ideas(text))} ideas)")
@@ -700,7 +750,13 @@ def main(argv=None):
         if args.action == "hook-guard":
             hook_guard(event, args.agent)
             return 0
-        root = args.project or os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or os.getcwd()
+        root = args.project or os.environ.get("CLAUDE_PROJECT_DIR")
+        base = root
+        if not root:
+            base = event.get("cwd") or os.getcwd()
+            root = base if args.action in ("demo", "diff") else find_root(base)
+            if root != os.path.abspath(base) and not is_hook:
+                print(f"Using the protected files in {root} (--project . for this folder only)", file=sys.stderr)
         if args.action == "demo":
             demo()
             return 0
@@ -708,7 +764,7 @@ def main(argv=None):
             if not args.base:
                 raise ValueError("diff needs --base <revision>, for example --base origin/main")
             return diff_revision(os.path.abspath(root), args.base, args.targets)
-        store = Store(root)
+        store = Store(root, base)
         if args.action == "hook-prompt":
             hook_prompt(store)
         elif args.action == "hook-stop":
@@ -763,18 +819,23 @@ def run(store, args):
         targets = [None] * len(list(store.pending()))  # ids shift as each is answered
     for target in targets:
         if args.action == "protect":
-            key = store.key(target, store.root)
+            key = store.key(target, store.base)
             if not os.path.isfile(store.full(key)):
                 print(f"Error: no such file: {target}", file=sys.stderr)
                 failed = 1
             elif key in store.files:
                 print(f"Already protected: {key}")
             else:
-                text = read_text(store.full(key))
+                try:
+                    text = read_text(store.full(key))
+                except ValueError as error:
+                    print(f"Error: {error}", file=sys.stderr)
+                    failed = 1
+                    continue
                 store.files[key] = {"baseline": text}
                 print(f"Protected {key} ({len(split_ideas(text))} ideas)")
         elif args.action == "unprotect":
-            key = store.key(target, store.root)
+            key = store.key(target, store.base)
             if store.files.pop(key, None) is None:
                 print(f"Error: not protected: {target}", file=sys.stderr)
                 failed = 1
