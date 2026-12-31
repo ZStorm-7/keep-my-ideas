@@ -271,6 +271,43 @@ class KeepMyIdeas(unittest.TestCase):
         self.run_cli("--yes", "init")
         self.assertIn("Add ads", self.run_cli("status").split("AFTER:")[1])
 
+    def test_subfolder_uses_the_project_files(self):
+        sub = os.path.join(self.root, "drafts")
+        os.mkdir(sub)
+        with open(os.path.join(sub, "post.md"), "w", encoding="utf-8") as handle:
+            handle.write("- one\n")
+        script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "kmi.py")
+        env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
+
+        def inside(*args):
+            return subprocess.run([sys.executable, script, *args], cwd=sub, env=env, capture_output=True, text=True).stdout
+
+        self.run_cli("protect", "ideas.md")
+        self.assertIn("ideas.md", inside("status"))
+        self.assertIn("drafts", inside("protect", "post.md"))  # named from where the user stands
+        os.mkdir(os.path.join(sub, ".git"))  # a repository of its own does not borrow the parent's
+        self.assertIn("nothing yet", inside("status"))
+
+    def test_files_that_are_not_utf8(self):
+        path = os.path.join(self.root, "old.md")
+        with open(path, "wb") as handle:
+            handle.write(b"- caf\xe9\n")
+        with self.assertRaises(subprocess.CalledProcessError) as caught:
+            self.run_cli("protect", "old.md")
+        self.assertIn("Save it as UTF-8", caught.exception.stderr)
+        self.run_cli("protect", "ideas.md")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("- cafe\n")
+        self.run_cli("protect", "old.md")
+        with open(path, "wb") as handle:
+            handle.write(b"- caf\xe9 changed\n")
+        self.write(IDEAS.replace("Monday", "Friday"))
+        self.assertIn("Friday", self.run_cli("status"))  # one bad file does not stop the check
+        self.run_cli("restore", "all")
+        self.assertEqual(self.read(), IDEAS)
+        with open(path, "rb") as handle:
+            self.assertEqual(handle.read(), b"- cafe\n")
+
     def test_skill_folder_has_the_same_checker(self):
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         with open(os.path.join(root, "scripts", "kmi.py"), encoding="utf-8") as a, \
@@ -304,12 +341,16 @@ class KeepMyIdeas(unittest.TestCase):
         self.assertEqual(data["protected"], ["ideas.md"])
         self.assertIn("Friday", data["changes"][0]["after"])
 
-    def test_unreadable_file_warns_without_blocking(self):
+    def test_a_file_that_stops_being_text_is_reported_and_restorable(self):
         with open(self.file, "wb") as handle:
             handle.write(b"\xff\xfe broken")
-        out = json.loads(self.run_cli("hook-stop"))
-        self.assertIn("could not check", out["systemMessage"])
-        self.assertNotIn("decision", out)
+        self.assertIn("no longer UTF-8", self.run_cli("status"))
+        self.assertIn("after restore", self.run_cli("restore", "--dry-run", "all"))
+        self.run_cli("restore", "all")
+        self.assertEqual(self.read(), IDEAS)
+        backups = os.path.join(self.root, ".keep-my-ideas", "backups")
+        with open(os.path.join(backups, os.listdir(backups)[0]), "rb") as handle:
+            self.assertEqual(handle.read(), b"\xff\xfe broken")
 
 
 class GitHooks(unittest.TestCase):
