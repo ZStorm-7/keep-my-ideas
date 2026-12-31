@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-import { describe, goalsFrom, grouped, redact, short } from '../hooks/panel'
+import { describe, goalsFrom, grouped, redact, short, wordDiff } from '../hooks/panel'
 
 const PANE = {
   plugin: 'keep-my-ideas',
@@ -19,7 +19,7 @@ const PANE = {
 const USED = { input_tokens: 1200, output_tokens: 300, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
 
 /** Stands in for the engine and for kmi.py. */
-function engine(on: any) {
+function engine(on: any, past: object[] = []) {
   const state = {
     clock: null as any,
     ran: [] as string[][],
@@ -63,6 +63,9 @@ function engine(on: any) {
   on('process.run', (_: unknown, e: any) => {
     const argv: string[] = [...e.argv]
     state.ran.push(argv)
+    if (argv.includes('history')) {
+      return { value: { exitCode: 0, stdout: JSON.stringify(past), stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+    }
     if (argv.some(a => a.endsWith('codex.py'))) {
       const made = { sessions: 1, models: { 'model-x': { input: 1400, output: 10, cacheRead: 100, cacheWrite: 0 } }, limits: [] }
       return { value: { exitCode: 0, stdout: JSON.stringify(made), stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
@@ -90,6 +93,13 @@ function engine(on: any) {
 
 const turn = (extra: object) => ({ answer: '', durationMs: 1, isAborted: false, reason: 'answer' as const, ...extra })
 
+/** Unfolds everything that is not about ideas. */
+const unfold = async ($: any) => {
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  if ((await text(ui)) && (await ui.find({ type: 'Button', text: /▸ Session details/ }))) await ui.press({ key: 'details' })
+  await ui.unmount()
+}
+
 const text = async (ui: any) => (await ui.findAll({ type: 'Text' })).map((t: any) => t.text).join('\n')
 
 test('one skill run fills the whole panel', async ($, on) => {
@@ -101,6 +111,7 @@ test('one skill run fills the whole panel', async ($, on) => {
   await $.turn.complete(turn({ turnId: 't0', agentId: 'a1', usage: { ...USED, model: 'model-b' } }) as never)
   await $.turn.complete(turn({ turnId: 't1', usage: { ...USED, model: 'model-a' } }) as never)
 
+  await unfold($)
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ ...PANE, surface })
     const seen = await text(ui)
@@ -127,6 +138,7 @@ test('a skill opens the panel, and goals and file changes show in it', async ($,
     { content: 'Publish', status: 'pending', activeForm: 'Publishing' },
   ] } as never)
   await $.tool.call({ tool: 'Edit', file_path: '/work/ideas.md', old_string: 'a\nb', new_string: 'a\nc\nd' } as never)
+  await unfold($)
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   const seen = await text(ui)
   expect(seen).toMatch(/1 of 2 done/)
@@ -144,6 +156,7 @@ test('a UI edit is pictured before and after', async ($, on) => {
   expect(state.ran.some(argv => argv.includes('take'))).toBe(false)
   await $.tool.call({ tool: 'Edit', file_path: '/work/site.css', old_string: 'a', new_string: 'b' } as never)
   await $.turn.complete(turn({ turnId: 't1' }) as never)
+  await unfold($)
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ ...PANE, surface })
     expect(await text(ui)).toMatch(/The page looks different/)
@@ -160,6 +173,7 @@ test('a Write counts real line changes, and auto-open can be turned off', async 
   await $.skill.prompt({ skill: 'x', text: 'x', frontmatter: {}, source: 'plugin' } as never)
   expect(state.opened).toBe(0)
   await $.tool.call({ tool: 'Write', file_path: '/work/a.md', content: 'a\nc\n' } as never)
+  await unfold($)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   const seen = await text(ui)
   expect(seen).toMatch(/\+1/)
@@ -171,6 +185,7 @@ test('a command the user declines is not a failure', async ($, on) => {
   engine(on)
   await $.session.start({ cwd: '/work', surface: 'desktop', isInteractive: true })
   await $.tool.call({ tool: 'Bash', command: 'keep abc' })
+  await unfold($)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   const seen = await text(ui)
   expect(seen).toMatch(/⊘/)
@@ -184,6 +199,10 @@ test('restore from the panel runs the script and clears the idea', async ($, on)
   await $.turn.complete(turn({ turnId: 't1' }) as never)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   await ui.press({ key: 'restore-abc123' })
+  // the first press only previews
+  expect(state.ran.some(argv => argv.includes('--dry-run'))).toBe(true)
+  expect(state.ran.some(argv => argv.includes('restore') && !argv.includes('--dry-run'))).toBe(false)
+  await ui.press({ key: 'confirm-abc123' })
   expect(state.ran.some(argv => argv.includes('restore') && argv.includes('abc123') && argv.includes('/work'))).toBe(true)
   expect(await text(ui)).not.toMatch(/Changed in ideas/)
   await ui.unmount()
@@ -193,6 +212,7 @@ test('a renamed agent keeps its name when the panel is drawn again', async ($, o
   engine(on)
   await $.session.start({ cwd: '/work', surface: 'desktop', isInteractive: true })
   await $.turn.complete(turn({ turnId: 't1' }) as never)
+  await unfold($)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   await ui.press({ key: 'rename-a1' })
   await ui.input({ key: 'name-a1', text: 'Scout' })
@@ -229,6 +249,7 @@ test('a task list made before the panel opened still shows', async ($, on) => {
   engine(on)
   await $.session.start({ cwd: '/work', surface: 'desktop', entrypoint: 'cli' } as any)
   await $.command.run({ command: 'ideas-panel', args: '' } as any)
+  await unfold($)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' } as any)
   expect(await text(ui)).toMatch(/1 of 1 done[\s\S]*Fix the live site/)
 })
@@ -254,4 +275,44 @@ test("the desktop app's plan tool fills the goals", () => {
     { tool: 'mcp__ccd_turn__update_plan', input: { done: 'Ship' } },
   ])
   expect(goals.map(g => g.status)).toEqual(['completed', 'in_progress', 'completed'])
+})
+
+test('running the keep-my-ideas skill opens its panel even with auto-open off', async ($, on) => {
+  const state = engine(on)
+  on('store.get', (_, e) => ({ value: e.key === 'autoOpen' ? false : undefined }))
+  await $.session.start({ cwd: '/work', surface: 'desktop', isInteractive: true })
+  await $.skill.prompt({ skill: 'keep-my-ideas:keep-my-ideas', text: 'x', frontmatter: {}, source: 'plugin' } as never)
+  expect(state.opened).toBe(1)
+})
+
+test('the growth log draws real history entries', async ($, on) => {
+  engine(on, [{ at: 1_800_000_000, event: 'kept', file: 'ideas.md', before: 'Fridays.', after: 'Mondays.' }])
+  await $.session.start({ cwd: '/work', surface: 'desktop', isInteractive: true })
+  await $.command.run({ command: 'ideas-panel', args: '' } as any)
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const ui = await $.ui.mount({ ...PANE, surface })
+    const seen = await text(ui)
+    expect(seen).toMatch(/Growth log/)
+    expect(seen).toMatch(/Kept new · ideas\.md/)
+    await ui.unmount()
+  }
+})
+
+test('ideas come first and the rest is folded away', async ($, on) => {
+  engine(on)
+  await $.session.start({ cwd: '/work', surface: 'desktop', isInteractive: true })
+  await $.command.run({ command: 'ideas-panel', args: '' } as any)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const seen = await text(ui)
+  expect(seen).toMatch(/1 file protected/)
+  expect(seen).not.toMatch(/model-x|Fix the live site/)
+  await ui.press({ key: 'details' })
+  expect(await text(ui)).toMatch(/model-x/)
+  await ui.unmount()
+})
+
+test('changed words are the only ones marked', () => {
+  const marked = wordDiff('every Monday at noon', 'every Friday at noon')
+  expect(marked.before.filter(p => p.changed).map(p => p.text)).toEqual(['Monday'])
+  expect(marked.after.filter(p => p.changed).map(p => p.text)).toEqual(['Friday'])
 })

@@ -10,7 +10,7 @@ const COMMAND = 'ideas-panel'
 const WARN_AT = 80
 const SHOT_COMMAND = 'ideas-shot'
 
-const board = atom({ plugin: 'keep-my-ideas', key: 'board' } as const, EMPTY, { shape: 'board-6' })
+const board = atom({ plugin: 'keep-my-ideas', key: 'board' } as const, EMPTY, { shape: 'board-7' })
 
 const change = ($: EngineInterface, fn: (now: Board) => Board) => update($, board, fn)
 
@@ -42,7 +42,19 @@ async function refreshIdeas($: EngineInterface) {
       after: c.after === null ? null : redact(c.after),
     }))
     const note = status.protected.length === 0 ? 'No files are protected yet.' : ''
-    await change($, now => ({ ...now, ideas, ideasNote: note }))
+    const past: unknown = JSON.parse(await kmi($, ['history', '--json']).catch(() => '[]'))
+    const history = (Array.isArray(past) ? (past as Board['history']) : [])
+      .slice(0, 20)
+      .map(h => ({ ...h, before: short(h.before), after: short(h.after) }))
+    await change($, now => ({
+      ...now,
+      ideas,
+      ideasNote: note,
+      protected: status.protected,
+      history,
+      // a preview of a change that is gone or has changed since must not be confirmed
+      preview: ideas.some(i => i.id === now.preview?.id) ? now.preview : null,
+    }))
   } catch (error) {
     await change($, now => ({ ...now, ideasNote: short(`Could not check your ideas: ${String(error)}`, 160) }))
   }
@@ -55,6 +67,19 @@ async function answerIdea($: EngineInterface, action: 'keep' | 'restore', id: st
     $.ui.toast(action === 'keep' ? 'Kept the new version' : 'Restored your version')
   } catch (error) {
     await problem($, `${action}-${id}`, `Could not ${action}: ${String(error)}`)
+  }
+}
+
+/** Shows what Restore mine would change, before anything is written. */
+async function previewRestore($: EngineInterface, id: string) {
+  try {
+    const lines = redact(await kmi($, ['restore', '--dry-run', id]))
+      .split('\n')
+      .filter(line => /^[-+ ]/.test(line) && !/^(---|\+\+\+) /.test(line))
+      .slice(0, 20)
+    await change($, now => ({ ...now, preview: { id, lines } }))
+  } catch (error) {
+    await problem($, `preview-${id}`, `Could not preview: ${String(error)}`)
   }
 }
 
@@ -263,8 +288,9 @@ export const register: Register = on => {
       run: { skill: e.skill, startedAt, files: [], errors: 0, agents: [], tokens: {} },
     }))
 
-    // Show the panel as soon as a skill starts, not only on the slash command.
-    if ((await $.store.get('autoOpen').catch(() => true)) !== false) await open($).catch(() => {})
+    // The panel is part of this skill, so running the skill always opens it. For other skills the user can turn that off.
+    const isOurs = /(^|:)keep-my-ideas$/.test(e.skill)
+    if (isOurs || (await $.store.get('autoOpen').catch(() => true)) !== false) await open($).catch(() => {})
 
     return next(e)
   })
@@ -349,7 +375,10 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) =>
     draw($, e, await read($, board), await $.clock.now(), {
+      preview: id => previewRestore($, id),
+      cancel: () => change($, now => ({ ...now, preview: null })),
       restore: id => answerIdea($, 'restore', id),
+      toggle: () => change($, now => ({ ...now, details: !now.details })),
       keep: id => answerIdea($, 'keep', id),
       clear: () => change($, now => ({ ...now, problems: [] })),
       refresh: () => refreshIdeas($),

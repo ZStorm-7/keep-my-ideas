@@ -26,7 +26,9 @@ INTO_STATE = re.compile(r">>?\s*[\"']?[^\s;&|\"']*\.keep-my-ideas"
                         r"|(?<![\w-])cp\b.*\s[\"']?[^\s\"']*\.keep-my-ideas[^\s\"']*[\"']?\s*$")
 MESSAGE = re.compile(r"""(?<!\S)(?:-[a-zA-Z]*m|--message)(?:\s+|=)(?:"(?:[^"\\`$]|\\.)*"|'[^']*')""")
 CLEAN = re.compile(r"git\s+clean\b[^;&|\n]*\s-\w*[xX]")
+KEEP_MARK = re.compile(r"<!--\s*keep\s*-->", re.IGNORECASE)
 SHOW_LIMIT = 1500
+HISTORY_LIMIT = 500
 
 
 # ---------- splitting a file into ideas ----------
@@ -178,6 +180,22 @@ def compare(old_text, new_text):
     return old, new, changes, mapping
 
 
+def locked(ideas):
+    """Indexes of ideas marked <!-- keep -->, and of everything nested under them."""
+    above, found = parents(ideas), set()
+    for n, idea in enumerate(ideas):
+        # a marker quoted in `backticks` is only being talked about
+        if KEEP_MARK.search(re.sub(r"`[^`\n]*`", "", idea)) or above[n] in found:
+            found.add(n)
+    return found
+
+
+def marked_changes(old_text, new_text):
+    old, _, changes, _ = compare(old_text, new_text)
+    wanted = locked(old)
+    return [c for c in changes if c["i"] in wanted]
+
+
 def additions(old_text, new_text):
     """Ideas in the new text that match nothing in the old one."""
     old, new, _, mapping = compare(old_text, new_text)
@@ -293,9 +311,10 @@ class Store:
     def changes(self, key, current=None):
         """Unanswered changes to one file. A missing file is a single change."""
         baseline = self.files[key]["baseline"]
+        marked = self.files[key].get("marked")
         if current is None:
             if not os.path.exists(self.full(key)):
-                if not baseline.strip():
+                if not baseline.strip() or (marked and not locked(split_ideas(baseline))):
                     return []
                 count = len(split_ideas(baseline))
                 return [{"i": 0, "j": None, "old": f"(the whole file, {count} ideas)", "new": None,
@@ -304,7 +323,27 @@ class Store:
                 return [{"i": 0, "j": None, "old": "(your saved version)", "new": None, "moved": None,
                          "missing": True, "unreadable": True}]
             current = read_text(self.full(key))
-        return compare(baseline, current)[2]
+        return marked_changes(baseline, current) if marked else compare(baseline, current)[2]
+
+    def record(self, event, key, change):
+        """Add one line to the change history. A full disk must not stop the answer itself."""
+        path = os.path.join(self.root, STATE_DIR, "history.jsonl")
+        before, after = shown(change)
+        line = json.dumps({"at": int(time.time()), "event": event, "file": key, "before": before, "after": after})
+        try:
+            write_text(path, "".join(x + "\n" for x in [*read_text(path).splitlines(), line][-HISTORY_LIMIT:]))
+        except OSError:
+            pass
+
+    def history(self):
+        """Newest first. A damaged line is skipped."""
+        entries = []
+        for line in reversed(read_text(os.path.join(self.root, STATE_DIR, "history.jsonl")).splitlines()):
+            try:
+                entries.append(json.loads(line))
+            except ValueError:
+                pass
+        return entries
 
     def pending(self):
         for key in self.files:
@@ -346,6 +385,7 @@ def take(ideas, picked):
 
 
 def keep(store, key, change):
+    store.record("kept", key, change)
     if change.get("missing"):
         del store.files[key]
         return
@@ -366,29 +406,17 @@ def keep(store, key, change):
     entry["baseline"] = join_ideas(old)
 
 
-def restore(store, key, change):
-    path = store.full(key)
-    baseline = store.files[key]["baseline"]
+def restored_text(baseline, current, change):
+    """The file with this one change undone. Writes nothing."""
     if change.get("missing"):
-        backup = None
-        if change.get("unreadable"):  # copy the bytes, so nothing is lost
-            backup = os.path.join(store.root, STATE_DIR, "backups", f"{time.time_ns()}-{os.path.basename(path)}")
-            os.makedirs(os.path.dirname(backup), exist_ok=True)
-            shutil.copyfile(path, backup)
-        write_text(path, baseline)
-        return backup
-    current = read_text(path)
+        return baseline
     old, new, changes, mapping = compare(baseline, current)
-    backup = os.path.join(store.root, STATE_DIR, "backups",
-                          f"{time.time_ns()}-{os.path.basename(path)}")
-    write_text(backup, current)
     i, j = change["i"], change["j"]
     original = old[i]
     if j is not None and not change["moved"]:
         now = new[j]
         new[j] = original.rstrip() + now[len(now.rstrip()):]
-        write_text(path, join_ideas(new))
-        return backup
+        return join_ideas(new)
     elsewhere = {c["i"] for c in changes if c["moved"]}
     stay = {n: mapping[n] for n in mapping if n not in elsewhere and n != i}
     block = [original]
@@ -401,8 +429,51 @@ def restore(store, key, change):
     if at and before == i - 1 and old[before].strip() == new[at - 1].strip():
         new[at - 1] = old[before]
     new[at:at] = block
-    write_text(path, join_ideas(new))
+    return join_ideas(new)
+
+
+def restore(store, key, change):
+    path, backup = store.full(key), None
+    current = "" if change.get("missing") else read_text(path)
+    text = restored_text(store.files[key]["baseline"], current, change)
+    if change.get("unreadable") or not change.get("missing"):  # copy the bytes, so nothing is lost
+        backup = os.path.join(store.root, STATE_DIR, "backups",
+                              f"{time.time_ns()}-{os.path.basename(path)}")
+        os.makedirs(os.path.dirname(backup), exist_ok=True)
+        shutil.copyfile(path, backup)
+    write_text(path, text)
+    store.record("restored", key, change)
     return backup
+
+
+def preview(store, targets):
+    """What restore would do, as a diff for each file. Changes nothing."""
+    everything = targets == ["all"]
+    wanted = {} if everything else {t: store.find(t) for t in targets}
+    for target, (key, change) in wanted.items():
+        if change is None:
+            raise ValueError(f"no change with id {target}. Run status to see current ids.")
+    out = []
+    for key, entry in store.files.items():
+        picked = [change_id(k, c) for k, c in wanted.values() if k == key]
+        if not (everything or picked):
+            continue
+        exists = os.path.exists(store.full(key))
+        current = read_document(store.full(key))
+        text = current
+        readable = exists and is_utf8(store.full(key))
+        pending = store.changes(key, text if readable else None)
+        for _ in range(len(pending)):
+            change = next((c for c in pending if everything or change_id(key, c) in picked), None)
+            if change is None:
+                break
+            text = restored_text(entry["baseline"], text, change)
+            pending = store.changes(key, text)
+        out.extend(difflib.unified_diff(current.splitlines(), text.splitlines(), f"{key} (now)",
+                                        f"{key} (after restore)", n=1, lineterm=""))
+    return out
+
+
 
 
 # ---------- hooks ----------
@@ -412,6 +483,7 @@ def clip(text):
 
 
 def hook_prompt(store):
+    store.absorb()  # so a <!-- keep --> added just now is protected before the agent starts
     for key, entry in store.files.items():
         entry["turn_start"] = read_document(store.full(key)) if os.path.exists(store.full(key)) else None
         entry["interrupted"] = entry.get("open", False)  # the last reply never reached the end
@@ -444,10 +516,12 @@ def hook_stop(store, event, agent="claude"):
                 entry["reminded"].append(ident)
             else:
                 ask.append((ident, key, change, ident in earlier))
-        if start is not None and os.path.exists(store.full(key)):
+        if start is not None and os.path.exists(store.full(key)) and not entry.get("marked"):
             added += [(key, x) for x in additions(start, read_document(store.full(key)))]
     store.absorb()
     store.save()
+    for _, key, change, *_ in notes + ask:
+        store.record("changed", key, change)
 
     message = []
     if added:
@@ -568,20 +642,38 @@ Rules:
 """
 
 
+def commit_hook(root):
+    """Where git looks for this repository's pre-commit hook."""
+    def git(*args):
+        ran = subprocess.run(["git", "-C", root, "rev-parse", *args], capture_output=True, text=True)
+        if ran.returncode != 0:
+            raise ValueError("this folder is not a git repository")
+        return ran.stdout.rstrip("\n")
+
+    if not os.path.exists(os.path.join(root, ".git")):  # a folder in a worktree or submodule has a .git file
+        raise ValueError("this folder is not a git repository")
+    folder = os.path.realpath(os.path.join(root, git("--git-path", "hooks")))
+    own = [os.path.realpath(root), os.path.realpath(os.path.join(root, git("--git-common-dir")))]
+    if not any(folder == o or folder.startswith(o + os.sep) for o in own):
+        # a hooks folder shared between projects: writing there would change all of them
+        raise ValueError(f"git hooks live outside this repository ({folder}); add this line to its pre-commit: "
+                         f'python3 "{os.path.abspath(__file__)}" --project "$(git rev-parse --show-toplevel)" check')
+    return os.path.join(folder, "pre-commit")
+
+
 def setup(store, agent):
     """Write the hooks and skill another agent needs, into this project."""
     script = os.path.abspath(__file__)
     command = f'python3 "{script}" --project "{store.root}"'
     if agent == "git":
-        hook = os.path.join(store.root, ".git", "hooks", "pre-commit")
-        if not os.path.isdir(os.path.join(store.root, ".git")):
-            raise ValueError("this folder is not a git repository")
+        hook = commit_hook(store.root)
         if "kmi.py" in read_text(hook) and " check" in read_text(hook):
             print("The commit check is already set up.")
             return
         if os.path.exists(hook):
             raise ValueError(f"a pre-commit hook already exists; add this line to it: {command} check")
-        write_text(hook, f"#!/bin/sh\n{command} check\n")
+        # worktrees share one hooks folder, so find the project when the commit runs
+        write_text(hook, f'#!/bin/sh\npython3 "{script}" --project "$(git rev-parse --show-toplevel)" check\n')
         os.chmod(hook, 0o755)
         print("Added a pre-commit hook: a commit stops while an idea change is unanswered.")
         return
@@ -624,7 +716,7 @@ def annotation(text):
     return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
 
 
-def diff_revision(root, base, names):
+def diff_revision(root, base, names, only_marked=False):
     """Compare files with an older git revision. Returns 1 if an idea changed."""
     found = subprocess.run(["git", "-C", root, "rev-parse", "--verify", "--quiet", "--end-of-options",
                             f"{base}^{{commit}}"], capture_output=True, text=True)
@@ -636,12 +728,17 @@ def diff_revision(root, base, names):
         if before is None:
             continue
         path = os.path.join(root, name)
+        if only_marked and not locked(split_ideas(before)):
+            continue
         if not os.path.isfile(path):
             changes = [{"old": "(the whole file)", "new": None, "moved": None, "missing": True, "j": None}]
             added = []
         else:
             current = read_text(path)
-            changes, added = compare(before, current)[2], additions(before, current)
+            if only_marked:
+                changes, added = marked_changes(before, current), []
+            else:
+                changes, added = compare(before, current)[2], additions(before, current)
         for change in changes:
             old, new = shown(change)
             print(f"\n{name}\nBEFORE:\n{old}\nAFTER:\n{new}")
@@ -721,7 +818,7 @@ def init(store, yes):
                 setup(store, agent)
             except (OSError, ValueError) as error:
                 print(f"Skipped {agent}: {error}")
-    if ask and os.path.isdir(os.path.join(store.root, ".git")):
+    if ask and os.path.exists(os.path.join(store.root, ".git")):
         if agreed("Also stop git commits while a change is unanswered?", default=False):
             try:
                 setup(store, "git")
@@ -736,14 +833,16 @@ def init(store, yes):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="kmi", description=__doc__)
     parser.add_argument("--project", default=None, help="project folder (default: current folder)")
-    parser.add_argument("action", choices=["protect", "unprotect", "status", "keep", "restore", "check", "setup", "init", "diff", "demo",
+    parser.add_argument("action", choices=["protect", "unprotect", "status", "keep", "restore", "check", "setup", "init", "diff", "demo", "history",
                                            "hook-prompt", "hook-stop", "hook-guard"])
     parser.add_argument("--agent", choices=["claude", "gemini", "codex"], default="claude", help="who is calling a hook")
     parser.add_argument("--yes", action="store_true", help="init without questions")
     parser.add_argument("--base", help="git revision for diff to compare with")
-    parser.add_argument("--json", action="store_true", help="machine-readable status")
+    parser.add_argument("--only-marked", action="store_true", help="watch only ideas marked <!-- keep --> (protect, diff)")
+    parser.add_argument("--dry-run", action="store_true", help="show what restore would change")
+    parser.add_argument("--json", action="store_true", help="machine-readable status or history")
     parser.add_argument("targets", nargs="*", help="files for protect/unprotect; change ids or all for keep/restore; gemini, codex or git for setup")
-    args = parser.parse_args(argv)
+    args = parser.parse_intermixed_args(argv)  # before 3.12, parse_args rejects "restore --dry-run all"
     is_hook = args.action.startswith("hook-")
     try:
         event = json.load(sys.stdin) if is_hook else {}
@@ -763,7 +862,7 @@ def main(argv=None):
         if args.action == "diff":
             if not args.base:
                 raise ValueError("diff needs --base <revision>, for example --base origin/main")
-            return diff_revision(os.path.abspath(root), args.base, args.targets)
+            return diff_revision(os.path.abspath(root), args.base, args.targets, args.only_marked)
         store = Store(root, base)
         if args.action == "hook-prompt":
             hook_prompt(store)
@@ -784,6 +883,22 @@ def run(store, args):
     failed = 0
     if args.action == "init":
         return init(store, args.yes)
+    if args.dry_run and args.action != "restore":
+        # never run the real action for someone who expected a preview
+        print("Error: --dry-run works with restore only", file=sys.stderr)
+        return 1
+    if args.action == "history":
+        entries = store.history()
+        if args.json:
+            print(json.dumps(entries[:50]))
+            return 0
+        if not entries:
+            print("No changes recorded yet.")
+        for one in entries:
+            when = time.strftime("%Y-%m-%d %H:%M", time.localtime(one["at"]))
+            before, after = (" ".join(one[x].split()) for x in ("before", "after"))
+            print(f"{when}  {one['event']:8}  {one['file']}: {before} -> {after}")
+        return 0
     if args.action == "status" and args.json:
         changes = [{"id": i, "file": k, "before": shown(c)[0], "after": shown(c)[1]} for i, k, c in store.pending()]
         print(json.dumps({"protected": list(store.files), "changes": changes}))
@@ -808,6 +923,9 @@ def run(store, args):
     if not args.targets:
         print(f"Error: {args.action} needs at least one argument", file=sys.stderr)
         return 1
+    if args.dry_run:
+        print("\n".join(preview(store, args.targets)) or "Nothing to restore.")
+        return 0
     if args.action == "setup":
         if args.targets[0] not in (*AGENTS, "git"):
             print("Error: setup needs gemini, codex or git", file=sys.stderr)
@@ -824,7 +942,12 @@ def run(store, args):
                 print(f"Error: no such file: {target}", file=sys.stderr)
                 failed = 1
             elif key in store.files:
-                print(f"Already protected: {key}")
+                # changing how much is watched goes through unprotect, which the user must approve
+                if bool(store.files[key].get("marked")) != args.only_marked:
+                    print(f"Already protected in the other way: {key}. Unprotect it first.", file=sys.stderr)
+                    failed = 1
+                else:
+                    print(f"Already protected: {key}")
             else:
                 try:
                     text = read_text(store.full(key))
@@ -832,8 +955,17 @@ def run(store, args):
                     print(f"Error: {error}", file=sys.stderr)
                     failed = 1
                     continue
-                store.files[key] = {"baseline": text}
-                print(f"Protected {key} ({len(split_ideas(text))} ideas)")
+                ideas = split_ideas(text)
+                if not args.only_marked:
+                    store.files[key] = {"baseline": text}
+                    print(f"Protected {key} ({len(ideas)} ideas)")
+                elif locked(ideas):
+                    store.files[key] = {"baseline": text, "marked": True}
+                    print(f"Protected {len(locked(ideas))} marked idea(s) in {key}")
+                else:
+                    print(f"Error: nothing in {target} is marked. Add <!-- keep --> at the end of an idea first.",
+                          file=sys.stderr)
+                    failed = 1
         elif args.action == "unprotect":
             key = store.key(target, store.base)
             if store.files.pop(key, None) is None:

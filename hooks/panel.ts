@@ -25,6 +25,10 @@ export const EMPTY: Board = {
   beat: 0,
   updatedAt: 0,
   context: null,
+  protected: [],
+  history: [],
+  preview: null,
+  details: false,
 }
 
 const SECRETS: [RegExp, string][] = [
@@ -206,3 +210,40 @@ export const spark = (samples: number[]): string => {
 
 /** Files whose edit can change what a page looks like. */
 export const isUiFile = (path: string): boolean => /\.(html?|css|scss|sass|less|jsx|tsx|vue|svelte|astro|svg)$/i.test(path)
+
+export type Part = { text: string; changed: boolean }
+
+/** Splits both texts into runs, marking the words that are not in the other one. */
+export const wordDiff = (before: string, after: string): { before: Part[]; after: Part[] } => {
+  const a = before.split(/(\s+)/).filter(Boolean)
+  const b = after.split(/(\s+)/).filter(Boolean)
+  const whole = { before: [{ text: before, changed: false }], after: [{ text: after, changed: false }] }
+  if (a.length * b.length > 160_000) return whole // too long to compare word by word
+
+  const size: number[][] = Array.from({ length: a.length + 1 }, () => Array<number>(b.length + 1).fill(0))
+  for (let i = a.length - 1; i >= 0; i--) {
+    for (let j = b.length - 1; j >= 0; j--) {
+      size[i]![j] = a[i] === b[j] ? size[i + 1]![j + 1]! + 1 : Math.max(size[i + 1]![j]!, size[i]![j + 1]!)
+    }
+  }
+  const out = { before: [] as Part[], after: [] as Part[] }
+  const put = (to: Part[], text: string, changed: boolean) => {
+    const last = to[to.length - 1]
+    if (last && last.changed === changed) last.text += text
+    else to.push({ text, changed })
+  }
+  let i = 0
+  let j = 0
+  while (i < a.length || j < b.length) {
+    if (i < a.length && j < b.length && a[i] === b[j]) {
+      put(out.before, a[i++]!, false)
+      put(out.after, b[j++]!, false)
+    } else if (j >= b.length || (i < a.length && size[i + 1]![j]! >= size[i]![j + 1]!)) {
+      put(out.before, a[i++]!, true)
+    } else {
+      put(out.after, b[j++]!, true)
+    }
+  }
+
+  return out
+}

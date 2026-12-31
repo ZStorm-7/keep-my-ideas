@@ -10,6 +10,9 @@ inputs:
   base:
     description: Revision to compare with.
     default: ${{ github.event.pull_request.base.sha }}
+  only-marked:
+    description: Watch only ideas marked <!-- keep --> ("true" or "false").
+    default: "false"
   fail:
     description: Fail the check when an idea changed ("true" or "false").
     default: "true"
@@ -21,9 +24,12 @@ runs:
         BASE: ${{ inputs.base }}
         FILES: ${{ inputs.files }}
         FAIL: ${{ inputs.fail }}
+        MARKED: ${{ inputs.only-marked }}
       run: |
         set -f
         status=0
-        python3 "$GITHUB_ACTION_PATH/scripts/kmi.py" --project . --base "$BASE" diff $FILES || status=$?
+        marked=""
+        if [ "$MARKED" = "true" ]; then marked="--only-marked"; fi
+        python3 "$GITHUB_ACTION_PATH/scripts/kmi.py" --project . --base "$BASE" diff $marked $FILES || status=$?
         if [ "$FAIL" = "false" ]; then exit 0; fi
         exit $status
