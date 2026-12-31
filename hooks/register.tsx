@@ -230,7 +230,7 @@ async function tick($: EngineInterface) {
 }
 
 async function open($: EngineInterface) {
-  await $.ui.open({ id: PANE, title: 'Keep My Ideas' })
+  const opened = await $.ui.open({ id: PANE, title: 'Keep My Ideas' })
   await refreshIdeas($)
   await refreshAgents($)
   await refreshCodex($)
@@ -238,6 +238,8 @@ async function open($: EngineInterface) {
   await refreshGoals($).catch(() => {})
   const updatedAt = await $.clock.now()
   await change($, now => ({ ...now, updatedAt }))
+
+  return opened
 }
 
 export const register: Register = on => {
@@ -290,7 +292,11 @@ export const register: Register = on => {
 
     // The panel is part of this skill, so running the skill always opens it. For other skills the user can turn that off.
     const isOurs = /(^|:)keep-my-ideas$/.test(e.skill)
-    if (isOurs || (await $.store.get('autoOpen').catch(() => true)) !== false) await open($).catch(() => {})
+    if (isOurs || (await $.store.get('autoOpen').catch(() => true)) !== false) {
+      // The app may hold back a panel nobody asked for, so say how to get it rather than failing quietly.
+      const opened = await open($).catch((error: unknown) => ({ isPlaced: false as const, reason: String(error) }))
+      if (isOurs && !opened.isPlaced) $.ui.toast(short(`Type /${COMMAND} to show the ideas panel. ${opened.reason}`, 200))
+    }
 
     return next(e)
   })

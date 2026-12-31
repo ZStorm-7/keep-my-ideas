@@ -19,7 +19,7 @@ const PANE = {
 const USED = { input_tokens: 1200, output_tokens: 300, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
 
 /** Stands in for the engine and for kmi.py. */
-function engine(on: any, past: object[] = []) {
+function engine(on: any, past: object[] = [], held = '') {
   const state = {
     clock: null as any,
     ran: [] as string[][],
@@ -31,7 +31,7 @@ function engine(on: any, past: object[] = []) {
   on('command.register', () => ({ value: { command: 'ideas-panel' } }))
   on('ui.open', () => {
     state.opened++
-    return { value: { isPlaced: true } }
+    return { value: held ? { isPlaced: false, reason: held } : { isPlaced: true } }
   })
   on('ui.toast', (_: unknown, e: any) => {
     state.toasts.push(String(e.text))
@@ -296,6 +296,13 @@ test('the growth log draws real history entries', async ($, on) => {
     expect(seen).toMatch(/Kept new · ideas\.md/)
     await ui.unmount()
   }
+})
+
+test('a held-back panel says how to open it', async ($, on) => {
+  const state = engine(on, [], 'the window is narrow')
+  await $.session.start({ cwd: '/work', surface: 'desktop', isInteractive: true })
+  await $.skill.prompt({ skill: 'keep-my-ideas:keep-my-ideas', text: 'x', frontmatter: {}, source: 'plugin' } as never)
+  expect(state.toasts.join(' ')).toMatch(/\/ideas-panel.*narrow/)
 })
 
 test('ideas come first and the rest is folded away', async ($, on) => {

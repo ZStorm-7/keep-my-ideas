@@ -159,6 +159,16 @@ export function draw(
     </Box>
   )
 
+  // The app colors a button's label for its own theme, which vanishes on this
+  // light page in dark mode, so every quiet button brings its own color.
+  const link = (key: string, label: string, onPress: () => unknown, color: string = INK.leaf) => (
+    <Button key={key} plain onPress={onPress}>
+      <Text bold color={color}>
+        {label}
+      </Text>
+    </Button>
+  )
+
   const card = (border: string, children: RenderChildren, fill: string = INK.card) => (
     <Box flexDirection="column" borderStyle="round" borderColor={border} backgroundColor={fill} paddingX={1} paddingY={1}>
       {children}
@@ -212,8 +222,8 @@ export function draw(
           ) : (
             <Button key={`confirm-${one.id}`} label="Confirm restore" variant="primary" onPress={() => act.restore(one.id)} />
           )}
-          {shown !== null && <Button key={`cancel-${one.id}`} label="Cancel" onPress={act.cancel} />}
-          <Button key={`keep-${one.id}`} label="Keep new" onPress={() => act.keep(one.id)} />
+          {shown !== null && link(`cancel-${one.id}`, 'Cancel', act.cancel, INK.dim)}
+          {link(`keep-${one.id}`, 'Keep new', () => act.keep(one.id))}
         </Box>
       </Box>
     )
@@ -330,7 +340,7 @@ export function draw(
           </Box>
         )}
         <Box>
-          <Button key={`rename-${a.id}`} label="Rename" plain dimColor onPress={() => act.rename(a.id)} />
+          {link(`rename-${a.id}`, 'Rename', () => act.rename(a.id), INK.dim)}
         </Box>
         {b.renaming === a.id && (
           <Input key={`name-${a.id}`} label="New name" autoFocus onSubmit={(value: string) => act.named(a.id, value)} />
@@ -360,7 +370,15 @@ export function draw(
   ].filter(Boolean)
 
   return (
-    <Box flexDirection="column" gap={1} paddingX={1} paddingY={1} backgroundColor={INK.page}>
+    <Box
+      flexDirection="column"
+      gap={1}
+      paddingX={1}
+      paddingY={1}
+      backgroundColor={INK.page}
+      margin={e.surface === 'terminal' ? 0 : -1}
+      minHeight={(e.props.scroll?.bodyRows ?? 0) + (e.surface === 'terminal' ? 0 : 2)}
+    >
       {Svg ? (
         <Svg
           source={gardenSvg(plants)}
@@ -381,7 +399,7 @@ export function draw(
       <Box justifyContent="space-between" gap={1}>
         <Text bold color={INK.text}>{`${files} file${files === 1 ? '' : 's'} protected`}</Text>
         <Text color={INK.dim} wrap="truncate-end">
-          ● {ago < 4000 ? 'updated just now' : `updated ${minutes(ago)} ago`}
+          <Text color={INK.green}>●</Text> {ago < 4000 ? 'updated just now' : `updated ${minutes(ago)} ago`}
         </Text>
       </Box>
 
@@ -397,10 +415,10 @@ export function draw(
             )}
           </Box>
           {needs === 0 && dim(files > 0 ? 'Your ideas are as you left them' : 'Ask: protect my ideas in PLAN.md')}
-          {b.ideasNote !== '' && dim(b.ideasNote)}
+          {b.ideasNote !== '' && files > 0 && dim(b.ideasNote)}
           {b.ideas.map(idea)}
           <Box justifyContent="flex-end">
-            <Button key="refresh" label="Check again" plain dimColor onPress={act.refresh} />
+            {link('refresh', 'Check again', act.refresh)}
           </Box>
         </Box>,
       )}
@@ -431,7 +449,7 @@ export function draw(
         )}
 
       <Box flexDirection="column">
-        <Button key="details" label={`${b.details ? '▾' : '▸'} Session details`} plain onPress={act.toggle} />
+        {link('details', `${b.details ? '▾' : '▸'} Session details`, act.toggle)}
         {summary.length > 0 && dim(summary.join(' · '))}
       </Box>
 
@@ -503,7 +521,7 @@ export function draw(
             ))}
             {errors.length > 4 && dim(`and ${errors.length - 4} more`)}
             <Box justifyContent="flex-end">
-              <Button key="clear" label="Clear errors" plain dimColor onPress={act.clear} />
+              {link('clear', 'Clear errors', act.clear, INK.dim)}
             </Box>
           </Box>,
           INK.red,
@@ -569,7 +587,7 @@ export function draw(
                     </Box>
                   ),
               )}
-            {b.shot.page !== '' && <Button key="compare" label="Open side by side" onPress={act.compare} />}
+            {b.shot.page !== '' && link('compare', 'Open side by side', act.compare)}
           </Box>,
         )}
 
