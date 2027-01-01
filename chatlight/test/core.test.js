@@ -299,3 +299,24 @@ test('a chat removed by hand stays away until it is asked something new', () => 
   assert.equal(isAway({ id: 'b', turnStart: 5 }, { a: { turn: 5 } }), false)
   assert.equal(isAway({ id: 'b' }, undefined), false)
 })
+
+test('Codex: a turn that ends in an error is stuck, and its own housekeeping is not a chat', () => {
+  const at = new Date(NOW - 20_000).toISOString()
+  const line = (type, payload) => ({ type, timestamp: at, payload })
+  const asked = line('event_msg', { type: 'item_completed', item: { type: 'UserMessage', content: [{ type: 'text', text: 'fix the cart' }] } })
+  const stateOf = s => view([{ ...s, id: 'c', source: 'codex', project: 'shop' }], [], NOW).chats[0]
+  const hit = [asked, line('event_msg', { type: 'task_complete', error: { message: "You've hit your usage limit." } })].reduce(codex.apply, claude.blank())
+  assert.deepEqual([stateOf(hit).state, stateOf(hit).why], ['stuck', "You've hit your usage limit."])
+  const again = [line('event_msg', { type: 'task_started' }), asked, line('event_msg', { type: 'task_complete' })].reduce(codex.apply, hit)
+  assert.equal(stateOf(again).state, 'done')
+  assert.equal(codex.apply(claude.blank(), line('session_meta', { id: 'x', source: { internal: 'memory_consolidation' } })).child, true)
+})
+
+test('Gemini: waiting for permission names the step, not a plan', () => {
+  const gemini = require('../src/core/gemini')
+  const timestamp = new Date(NOW - 5_000).toISOString()
+  const messages = new Map([['u', { id: 'u', type: 'user', timestamp, content: 'build it' }], ['g', { id: 'g', type: 'gemini', timestamp, content: '', toolCalls: [{ id: 't', name: 'run_shell_command', displayName: 'Shell', args: { command: 'npm test' }, status: 'awaiting_approval' }] }]])
+  const [chat] = view([{ ...gemini.chatOf({ title: '', messages }), id: 'g', source: 'gemini', project: 'shop' }], [], NOW).chats
+  assert.equal(chat.state, 'needs-you')
+  assert.match(chat.why, /^Needs your OK: .*npm test/)
+})

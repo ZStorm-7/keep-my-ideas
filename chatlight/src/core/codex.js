@@ -11,7 +11,7 @@ const root = (env = process.env) => path.join(env.CODEX_HOME || path.join(os.hom
 
 const asks = (s, text, time) => {
   const said = String(text || '').trim()
-  if (said) Object.assign(s, { asked: short(said), ended: false, interrupted: false, turnStart: time, failsInRow: 0 })
+  if (said) Object.assign(s, { asked: short(said), ended: false, interrupted: false, apiError: '', turnStart: time, failsInRow: 0 })
 }
 
 const parse = text => {
@@ -46,7 +46,7 @@ function apply(s, line) {
   if (line.type === 'session_meta') {
     if (p.cwd) s.cwd = p.cwd
     s.thread = p.id || s.thread
-    s.child = Boolean(p.parent_thread_id || p.source?.subagent)
+    s.child = Boolean(p.parent_thread_id || p.source?.subagent || p.source?.internal) // a helper, or Codex's own housekeeping
     s.entry = /vscode/i.test(p.originator || p.source || '') ? 'codex-vscode' : /desktop/i.test(p.originator || '') ? 'codex-desktop' : 'codex-cli'
   }
   if (line.type === 'turn_context' && p.model) s.model = String(p.model)
@@ -54,9 +54,10 @@ function apply(s, line) {
   if (p.type === 'item_completed' && p.item?.type === 'UserMessage') asks(s, (p.item.content || []).map(c => c.text || '').join(' '), time)
   if (p.type === 'item_completed' && p.item?.type === 'FileChange' && p.item.status !== 'failed') for (const file of Object.keys(p.item.changes || {})) s.files.set(file, time)
   if (p.type === 'patch_apply_end' && p.success) for (const file of Object.keys(p.changes || {})) s.files.set(file, time)
-  if (/^(task|turn)_started$/.test(p.type)) Object.assign(s, { ended: false, interrupted: false, turnStart: s.turnStart || time })
+  if (/^(task|turn)_started$/.test(p.type)) Object.assign(s, { ended: false, interrupted: false, apiError: '', turnStart: s.turnStart || time })
   if (/^(task|turn)_complete$/.test(p.type)) {
     s.ended = true
+    s.apiError = p.error ? short(p.error.message || 'The request failed', 80) : '' // it also "completes" when it runs into a limit
     s.pending.clear()
   }
   if (p.type === 'turn_aborted') {

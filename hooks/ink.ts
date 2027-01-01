@@ -123,6 +123,6 @@ export class Sheet {
   done(height: number): string {
     const letters = [...this.used].map(([id, shape]) => `<path id="${id}" d="${shape}"/>`).join('')
 
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${n(this.width)}" height="${n(height)}" viewBox="0 0 ${n(this.width)} ${n(height)}">${this.parts.some(p => p.includes('class="m ')) ? `<style>${MOTION}</style>` : ''}<defs>${letters}</defs>${this.parts.join('')}</svg>`
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${n(this.width)}" height="${n(height)}" viewBox="0 0 ${n(this.width)} ${n(height)}" preserveAspectRatio="none">${this.parts.some(p => p.includes('class="m ')) ? `<style>${MOTION}</style>` : ''}<defs>${letters}</defs>${this.parts.join('')}</svg>`
   }
 }

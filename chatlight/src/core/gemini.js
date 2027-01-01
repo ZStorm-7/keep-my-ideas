@@ -52,7 +52,7 @@ function chatOf(log) {
       for (const call of calls) {
         const what = describe(call.displayName || call.name, call.args)
         if (!/^(success|error|cancelled)$/.test(call.status)) {
-          s.pending.set(call.id, { name: call.status === 'awaiting_approval' ? 'ExitPlanMode' : call.name, what, time })
+          s.pending.set(call.id, { name: call.status === 'awaiting_approval' ? 'approval' : call.name, what, time })
           continue
         }
         if (call.status === 'cancelled') continue

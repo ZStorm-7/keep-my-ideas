@@ -141,7 +141,7 @@ export function wayBack($: EngineInterface, e: RenderInput<'AbovePrompt'>, b: Bo
     <Box flexDirection="column">
       {Svg && b.pictureButtons ? (
         <Button key="open-panel" plain label="Open panel" onPress={open}>
-          <Svg source={p.source} alt={p.alt} />
+          <Svg source={p.source} width={p.width} height={p.height} alt={p.alt} />
         </Button>
       ) : (
         <Button key="open-panel" plain onPress={open}>
@@ -456,7 +456,9 @@ export function draw(
     const show = (p: Picture) => {
       tall += p.height + 14
 
-      return <Svg source={p.source} alt={p.alt} />
+      // Always sized: a redraw swaps in new pictures, and one without a size has no height until it loads. The page would
+      // shrink for that moment and throw the reader back to the top.
+      return <Svg source={p.source} width={p.width} height={p.height} alt={p.alt} />
     }
     const press = (key: string, words: string, look: 'filled' | 'outline' | 'chosen' | 'quiet', onPress: () => unknown) => {
       const p = sheet.button(words, look)
@@ -510,8 +512,10 @@ export function draw(
     }
 
     const two = placement === 'full' && e.props.bodyColumns >= 100
-    const left = two ? Math.round(all * 0.58) : all
-    const right = two ? Math.round(all * 0.4) : all
+    const inner = placement === 'full' ? all : Math.max(232, all - 8) // beside the chat, the hedges take some of the width
+    const edge = all + 24 // the branch and the meadow there run the whole way across
+    const left = two ? Math.round(all * 0.58) : inner
+    const right = two ? Math.round(all * 0.4) : inner
     const count0 = b.worked + b.failed
     const busyFor = b.busy && latest && latest.at > 0 ? `, ${minutes(now - latest.at)}` : ''
     const asked = b.requests.map((r, i) => ({
@@ -808,13 +812,13 @@ export function draw(
 
     return (
       <Box flexDirection="column" position="relative">
-        {show(sheet.canopy(all))}
+        {show(sheet.canopy(edge))}
         <Box marginX={1} paddingX={1.6} backgroundColor={C.ground}>
           <Box flexDirection="column" flexGrow={1} minWidth={0} paddingBottom={1}>
             {page}
           </Box>
         </Box>
-        {show(sheet.meadow(all, foot, true))}
+        {show(sheet.meadow(edge, foot, true))}
         {climber('left')}
         {climber('right')}
       </Box>

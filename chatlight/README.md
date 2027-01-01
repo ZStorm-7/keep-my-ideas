@@ -49,6 +49,7 @@ Everything stays on your computer. The app makes no network requests and never r
 ## What it cannot know
 
 - Chat logs do not record a permission prompt. A step that has been silent for 2 minutes is shown as "May be waiting for permission", and it may just be slow.
+- Codex and Gemini CLI support was checked against the log formats of Codex 0.180.0 and Gemini CLI 0.74.1 with sample logs, not yet with a live chat.
 - It sees Claude Code, Codex and Gemini CLI chats on this computer, and [any tool that reports its own](OTHER-TOOLS.md), not claude.ai or ChatGPT chats, or cloud sessions.
 - The log formats are not a public promise. An update to either tool could break the reading.
 

@@ -114,6 +114,8 @@ const unfold = async ($: any) => {
 /** Everything the panel says: its words, and what its pictures say to someone who cannot see them. */
 const text = async (ui: any) => {
   const words = (await ui.findAll({ type: 'Text' })).map((t: any) => t.text)
+  // A picture without a height is empty until it loads, and a redraw would throw the reader back to the top.
+  expect((await ui.findAll({ type: 'Svg' })).every((p: any) => p.props.height > 0)).toBe(true)
   const pictures = (await ui.findAll({ type: 'Svg' })).map((p: any) => p.props.alt)
 
   return [...pictures, ...words].join('\n')

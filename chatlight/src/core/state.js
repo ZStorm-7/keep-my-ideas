@@ -4,7 +4,7 @@ const { baseName } = require('./text')
 
 const MIN = 60_000
 
-const ASKS = new Set(['AskUserQuestion', 'ExitPlanMode', 'request_user_input'])
+const ASKS = new Set(['AskUserQuestion', 'ExitPlanMode', 'request_user_input', 'approval'])
 /** A helper agent writes to its own log, so the chat stays silent while it works. That is not waiting for you. */
 const HELPERS = new Set(['Agent', 'Task', 'Workflow'])
 /** Looking again at the same thing is normal. Making the same change or command again and again is a loop. */
@@ -20,7 +20,7 @@ function stateOf(chat, now) {
   if (chat.apiError) return quiet > 120 * MIN ? { state: 'idle', why: `Ended with an error: ${chat.apiError}` } : { state: 'stuck', why: chat.apiError }
   if (chat.interrupted) return { state: 'idle', why: 'You stopped it' }
   if (chat.ended) return quiet > 30 * MIN ? { state: 'idle', why: 'Finished a while ago' } : { state: 'done', why: 'Finished replying' }
-  if (ask) return { state: 'needs-you', why: ask.name === 'ExitPlanMode' ? 'A plan is waiting for your OK' : 'It asked you a question' }
+  if (ask) return { state: 'needs-you', why: ask.name === 'ExitPlanMode' ? 'A plan is waiting for your OK' : ask.name === 'approval' ? `Needs your OK: ${ask.what}` : 'It asked you a question' }
   if (quiet > 30 * MIN) return { state: 'idle', why: 'No activity' }
   if (chat.failsInRow >= 3) return { state: 'stuck', why: `${chat.failsInRow} steps failed in a row` }
   if (pending.some(p => HELPERS.has(p.name))) return { state: 'working', why: 'A helper agent is working' }
