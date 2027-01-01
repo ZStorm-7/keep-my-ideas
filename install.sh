@@ -11,8 +11,8 @@ chatlight() {
   file="Chatlight-mac-$arch.zip"
   from="https://github.com/ZStorm-7/keep-my-ideas/releases/latest/download"
   work="$(mktemp -d)" || return 1
-  echo "Downloading Chatlight..."
-  curl -fsSL "$from/$file" -o "$work/$file" && curl -fsSL "$from/SHA256SUMS.txt" -o "$work/sums" || return 1
+  echo "Downloading Chatlight (about 110 MB)..."
+  curl -fL --progress-bar "$from/$file" -o "$work/$file" && curl -fsSL "$from/SHA256SUMS.txt" -o "$work/sums" || return 1
   want="$(awk -v f="$file" '$2 == f || $2 == "*" f {print $1}' "$work/sums")"
   have="$(shasum -a 256 "$work/$file" | awk '{print $1}')"
   [ -n "$want" ] && [ "$want" = "$have" ] || { echo "The download does not match the release, so it was not installed."; return 1; }
@@ -26,6 +26,7 @@ chatlight() {
   [ ! -d "$apps/Chatlight.app" ] || mv "$apps/Chatlight.app" "$work/old.app" || return 1
   mv "$work/app/Chatlight.app" "$apps/Chatlight.app" || { [ ! -d "$work/old.app" ] || mv "$work/old.app" "$apps/Chatlight.app"; return 1; }
   open "$apps/Chatlight.app"
+  rm -rf "${work:?}"
 }
 
 app=none
