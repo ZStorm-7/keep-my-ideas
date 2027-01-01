@@ -134,13 +134,14 @@ export function wayBack($: EngineInterface, e: RenderInput<'AbovePrompt'>, b: Bo
   const { Box, Text, Button } = elements
   const Svg = e.surface !== 'terminal' && 'Svg' in elements ? elements.Svg : undefined
   const [mood, color, word] = moodOf(b)
-  const p = sheet.flag(word, mood)
+  // A little wider than the box, so it is fitted down to fill it and never stops short.
+  const p = sheet.flag(e.props.bodyColumns * 8 + 8, word, mood)
 
   return (
-    <Box justifyContent="flex-end">
+    <Box flexDirection="column">
       {Svg && b.pictureButtons ? (
         <Button key="open-panel" plain label="Open panel" onPress={open}>
-          <Svg source={p.source} width={p.width} height={p.height} alt={p.alt} />
+          <Svg source={p.source} alt={p.alt} />
         </Button>
       ) : (
         <Button key="open-panel" plain onPress={open}>

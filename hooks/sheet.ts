@@ -418,18 +418,29 @@ export const button = (words: string, look: 'filled' | 'outline' | 'chosen' | 'q
   return done(s, 32, words)
 }
 
-/** The way back, one slim line high: solid green, so it stands out on a dark chat and on a light one. The dot says how the
- *  chat is doing, and breathes so the eye finds it. */
-export const flag = (word: string, mood: string): Picture => {
+/** The way back: one slim bar that fills its box, solid green so it stands out on a dark chat and on a light one. The dot
+ *  says how the chat is doing, and breathes so the eye finds it. A vine runs from the words to each end. */
+export const flag = (wanted: number, word: string, mood: string): Picture => {
   const words = 'Open panel'
-  const width = Math.round(measure('bold', 12.5, words) + 52)
+  const width = Math.max(150, Math.min(1400, Math.round(wanted)))
   const s = new Sheet(width)
   const dot = mood === 'stuck' ? '#f0a48f' : mood === 'needs' ? '#f5cf6b' : '#bfe09a'
-  s.add(`<path d="M13 1H${width - 3}l-7 11l7 11H13a11 11 0 0 1 0-22z" fill="${C.green}" stroke="#a5cb86" stroke-width="1.4" stroke-linejoin="round"/>`)
-  s.add(`<circle class="m ring" cx="14" cy="12" r="4" fill="${dot}"/><circle cx="14" cy="12" r="4" fill="${dot}"/>`)
-  s.text(words, 25, 16.4, { face: 'bold', size: 12.5, fill: C.card })
+  const long = measure('bold', 13.5, words)
+  const from = (width - long - 18) / 2
+  s.add(`<rect x=".8" y=".8" width="${width - 1.6}" height="28.4" rx="10" fill="${C.green}" stroke="#a5cb86" stroke-width="1.6"/>`)
+  for (const way of [-1, 1]) {
+    const start = way < 0 ? from - 16 : width - from + 16
+    const room = (way < 0 ? start : width - start) - 14
+    if (room < 24) continue
+    const at = (d: number) => ({ x: start + way * d, y: 15 + Math.sin(d / 13) * 2.4 })
+    const points = Array.from({ length: Math.floor(room / 6) + 1 }, (_, n) => at(n * 6))
+    s.add(`<path d="${points.map((q, n) => `${n ? 'L' : 'M'}${f(q.x)} ${f(q.y)}`).join('')}" fill="none" stroke="#a5cb86" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`)
+    for (let d = 8, n = 0; d < room - 4; d += 15, n++) s.add(leaf(at(d).x, at(d).y, (way < 0 ? 180 : 0) + (n % 2 ? 42 : -42), 10, 3.4, n % 2 ? '#86b46c' : '#cfe0bd'))
+  }
+  s.add(`<circle class="m ring" cx="${f(from + 5)}" cy="15" r="4.2" fill="${dot}"/><circle cx="${f(from + 5)}" cy="15" r="4.2" fill="${dot}"/>`)
+  s.text(words, from + 18, 19.7, { face: 'bold', size: 13.5, fill: C.card })
 
-  return done(s, 24, `Open the panel. ${word}`)
+  return done(s, 30, `Open the panel. ${word}`)
 }
 
 /** The small card: what a glance needs. */
