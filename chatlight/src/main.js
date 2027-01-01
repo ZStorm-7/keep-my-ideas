@@ -147,15 +147,15 @@ const checkPanel = () => {
   panelState = !missing ? '' : panelState === 'failed' ? 'failed' : 'missing'
 }
 
-async function addPanel() {
+async function addPanel(moving) {
   const claude = claudePanel.findClaude()
-  if (!claude || panelState === 'installing') return
+  if (!claude || panelState === 'installing' || (!moving && claudePanel.installed())) return
   panelState = 'installing'
   changed()
   const ok = (await claudePanel.install(claude)) && claudePanel.installed()
   panelState = ok ? '' : 'failed'
   if (Notification.isSupported()) {
-    const body = ok ? 'Quit Claude and open it again to see it. To remove it: claude plugin uninstall keep-my-ideas' : 'Open the strip to try again.'
+    const body = ok ? 'Quit Claude and open it again to see it. To remove it: claude plugin uninstall sprigwatch' : 'Open the strip to try again.'
     new Notification({ title: ok ? 'Chatlight added its panel to Claude Code' : 'The Claude panel was not added', body }).show()
   }
   changed()
@@ -195,6 +195,11 @@ function offerPanel() {
   save()
   docked()
   if (panelState === 'missing') void addPanel()
+}
+
+/** Someone who had the panel under its old name gets it under the new one. */
+function movePanel() {
+  if (app.isPackaged && !DEMO && claudePanel.installed(undefined, claudePanel.OLD)) void addPanel(true)
 }
 
 let busy = false
@@ -570,6 +575,7 @@ app.whenReady().then(() => {
   docked()
   watchAsks()
   offerPanel()
+  movePanel()
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'ui', process.platform === 'darwin' ? 'trayTemplate.png' : 'tray.png')))
   menu()
   globalShortcut.register('CommandOrControl+Shift+Space', () => {

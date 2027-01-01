@@ -5,8 +5,10 @@ const os = require('node:os')
 const path = require('node:path')
 const { execFile } = require('node:child_process')
 
-const NAME = 'keep-my-ideas@keep-my-ideas'
-const STEPS = [['plugin', 'marketplace', 'add', 'ZStorm-7/sprigwatch'], ['plugin', 'marketplace', 'update', 'keep-my-ideas'], ['plugin', 'install', NAME]]
+const NAME = 'sprigwatch@sprigwatch'
+const OLD = 'keep-my-ideas@keep-my-ideas' // what the plugin was called before
+const STEPS = [['plugin', 'marketplace', 'add', 'ZStorm-7/sprigwatch'], ['plugin', 'marketplace', 'update', 'sprigwatch'], ['plugin', 'install', NAME]]
+const RETIRE = [['plugin', 'uninstall', OLD], ['plugin', 'marketplace', 'remove', 'keep-my-ideas']]
 
 const list = dir => {
   try {
@@ -38,9 +40,9 @@ function findClaude(home = os.homedir(), env = process.env, platform = process.p
   return [...dirs.flatMap(dir => names.map(name => path.join(dir, name))), ...inside].find(isFile) || ''
 }
 
-function installed(home = os.homedir()) {
+function installed(home = os.homedir(), name = NAME) {
   try {
-    return NAME in JSON.parse(fs.readFileSync(path.join(home, '.claude', 'plugins', 'installed_plugins.json'), 'utf8')).plugins
+    return name in JSON.parse(fs.readFileSync(path.join(home, '.claude', 'plugins', 'installed_plugins.json'), 'utf8')).plugins
   } catch {
     return false
   }
@@ -56,7 +58,9 @@ const run = (claude, args) => new Promise(resolve => {
 async function install(claude, step = run) {
   let ok = false
   for (const args of STEPS) ok = await step(claude, args)
+  // Only once the new one is there, so that a failure never leaves you with neither.
+  if (ok) for (const args of RETIRE) await step(claude, args)
   return ok
 }
 
-module.exports = { findClaude, installed, install, NAME, STEPS }
+module.exports = { findClaude, installed, install, NAME, OLD, STEPS, RETIRE }

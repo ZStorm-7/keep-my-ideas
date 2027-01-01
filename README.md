@@ -47,7 +47,7 @@ claude plugin marketplace add ZStorm-7/sprigwatch
 ```
 
 ```bash
-claude plugin install keep-my-ideas@keep-my-ideas
+claude plugin install sprigwatch@sprigwatch
 ```
 
 Then start a new Claude Code session. On a Mac its panel then offers **Get the top bar**, which installs Chatlight in one press.

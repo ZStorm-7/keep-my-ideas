@@ -15,7 +15,7 @@ const TITLE = 'This chat'
 const WARN_AT = 80
 const SHOT_COMMAND = 'ideas-shot'
 
-const board = atom({ plugin: 'keep-my-ideas', key: 'board' } as const, EMPTY, { shape: 'board-12' })
+const board = atom({ plugin: 'sprigwatch', key: 'board' } as const, EMPTY, { shape: 'board-12' })
 
 /** Writes only what differs: every write redraws the panel, which disturbs scrolling and restarts motion. */
 const change = async ($: EngineInterface, fn: (now: Board) => Board) => {
@@ -451,7 +451,7 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'Backdrop' }, ($, e, next) => {
-    if (e.props.plugin !== 'keep-my-ideas' || e.surface !== 'desktop') return next(e)
+    if (e.props.plugin !== 'sprigwatch' || e.surface !== 'desktop') return next(e)
     const { Svg } = $.ui.resolve(e)
 
     return <Svg source={backdrop(e.props.scene === 'garden-leaving')} alt="Leaves" isInteractive />
@@ -655,7 +655,7 @@ export const register: Register = on => {
 
   // Hidden is not gone: a flag above the message box opens the panel again with one press.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    if (e.plugin !== 'keep-my-ideas' || e.props.hasSurvey) return next(e)
+    if (e.plugin !== 'sprigwatch' || e.props.hasSurvey) return next(e)
     const b = await read($, board)
     if (b.me === '' || (b.placed && !b.hidden)) return next(e)
 

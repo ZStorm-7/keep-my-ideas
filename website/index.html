@@ -155,7 +155,7 @@
     <h2>Every command, sorted</h2>
     <div class="tabs" role="tablist" aria-label="Command groups"><button type="button" role="tab" id="tab-start" aria-controls="pane-start" aria-selected="true">Start</button><button type="button" role="tab" id="tab-claude" aria-controls="pane-claude" aria-selected="false">Claude Code</button><button type="button" role="tab" id="tab-other" aria-controls="pane-other" aria-selected="false">Codex, Gemini and others</button><button type="button" role="tab" id="tab-mine" aria-controls="pane-mine" aria-selected="false">Your ideas</button><button type="button" role="tab" id="tab-remove" aria-controls="pane-remove" aria-selected="false">Remove</button></div>
     <div class="pane on" role="tabpanel" id="pane-start" aria-labelledby="tab-start"><div class="cmd"><h3>Mac: install or update everything</h3><pre><code id="mac">curl -fsSL https://raw.githubusercontent.com/ZStorm-7/sprigwatch/main/install.sh | sh</code></pre><button type="button" class="btn small" data-copy="mac">Copy</button></div><div class="cmd"><h3>Windows (beta), in PowerShell</h3><pre><code id="win">irm https://raw.githubusercontent.com/ZStorm-7/sprigwatch/main/install.ps1 | iex</code></pre><button type="button" class="btn small" data-copy="win">Copy</button></div></div><div class="pane" role="tabpanel" id="pane-claude" aria-labelledby="tab-claude"><div class="cmd"><h3>Add only the panel</h3><pre><code id="plug">claude plugin marketplace add ZStorm-7/sprigwatch
-claude plugin install keep-my-ideas@keep-my-ideas</code></pre><button type="button" class="btn small" data-copy="plug">Copy</button></div><div class="cmd"><h3>Type these in a chat</h3><pre><code id="slash">/ideas-panel          open the panel
+claude plugin install sprigwatch@sprigwatch</code></pre><button type="button" class="btn small" data-copy="plug">Copy</button></div><div class="cmd"><h3>Type these in a chat</h3><pre><code id="slash">/ideas-panel          open the panel
 /ideas-panel full     fill the window
 /ideas-panel hide     put it away
 /ideas-panel leaves   leafy window on or off
@@ -166,7 +166,7 @@ python3 ~/.keep-my-ideas-app/scripts/chatlight.py --setup opencode</code></pre><
 python3 ~/.keep-my-ideas-app/scripts/kmi.py status
 python3 ~/.keep-my-ideas-app/scripts/kmi.py restore all
 python3 ~/.keep-my-ideas-app/scripts/kmi.py keep all
-python3 ~/.keep-my-ideas-app/scripts/kmi.py history</code></pre><button type="button" class="btn small" data-copy="kmi">Copy</button></div></div><div class="pane" role="tabpanel" id="pane-remove" aria-labelledby="tab-remove"><div class="cmd"><h3>Remove the Claude panel</h3><pre><code id="gone">claude plugin uninstall keep-my-ideas@keep-my-ideas</code></pre><button type="button" class="btn small" data-copy="gone">Copy</button></div><p class="note">To remove Chatlight, quit it from its menu bar icon, then delete the app.</p></div>
+python3 ~/.keep-my-ideas-app/scripts/kmi.py history</code></pre><button type="button" class="btn small" data-copy="kmi">Copy</button></div></div><div class="pane" role="tabpanel" id="pane-remove" aria-labelledby="tab-remove"><div class="cmd"><h3>Remove the Claude panel</h3><pre><code id="gone">claude plugin uninstall sprigwatch@sprigwatch</code></pre><button type="button" class="btn small" data-copy="gone">Copy</button></div><p class="note">To remove Chatlight, quit it from its menu bar icon, then delete the app.</p></div>
   </div>
 </section>
 

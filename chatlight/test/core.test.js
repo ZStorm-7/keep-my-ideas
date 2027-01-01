@@ -417,7 +417,10 @@ test('the panel installer finds Claude inside the desktop app, and only the last
   if (!['/opt/homebrew/bin/claude', '/usr/local/bin/claude'].includes(found)) assert.equal(found, path.join(versions[1], 'claude'))
   const asked = []
   assert.equal(await panel.install('claude', async (_, args) => (asked.push(args[1]), args[1] === 'install')), true)
-  assert.deepEqual(asked, ['marketplace', 'marketplace', 'install'])
+  assert.deepEqual(asked, ['marketplace', 'marketplace', 'install', 'uninstall', 'marketplace']) // the old name goes only after the new one is in
+  const failed = []
+  await panel.install('claude', async (_, args) => (failed.push(args[1]), false))
+  assert.equal(failed.includes('uninstall'), false)
   assert.equal(await panel.install('claude', async () => false), false)
   fs.mkdirSync(path.join(home, '.claude', 'plugins'), { recursive: true })
   fs.writeFileSync(path.join(home, '.claude', 'plugins', 'installed_plugins.json'), JSON.stringify({ plugins: { [panel.NAME]: [] } }))

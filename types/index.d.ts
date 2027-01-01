@@ -127,6 +127,6 @@ export type Board = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'keep-my-ideas': { board: Shaped<Board> }
+    sprigwatch: { board: Shaped<Board> }
   }
 }

@@ -6,7 +6,7 @@ import * as sheet from '../hooks/sheet'
 import { backdrop, SHADES } from '../hooks/look'
 
 const PANE = {
-  plugin: 'keep-my-ideas',
+  plugin: 'sprigwatch',
   component: 'Pane',
   requestId: 'skill-receipt',
   props: {
@@ -302,7 +302,7 @@ test('running the keep-my-ideas skill opens its panel even with auto-open off', 
   const state = engine(on)
   on('store.get', (_, e) => ({ value: e.key === 'autoOpen' || e.key === 'everySession' ? false : undefined }))
   await $.session.start({ cwd: '/work', surface: 'desktop', isInteractive: true })
-  await $.skill.prompt({ skill: 'keep-my-ideas:keep-my-ideas', text: 'x', frontmatter: {}, source: 'plugin' } as never)
+  await $.skill.prompt({ skill: 'sprigwatch:keep-my-ideas', text: 'x', frontmatter: {}, source: 'plugin' } as never)
   expect(state.opened).toBe(1)
 })
 
@@ -323,7 +323,7 @@ test('the growth log draws real history entries', async ($, on) => {
 test('a held-back panel says how to open it', async ($, on) => {
   const state = engine(on, [], 'the window is narrow')
   await $.session.start({ cwd: '/work', surface: 'desktop', isInteractive: true })
-  await $.skill.prompt({ skill: 'keep-my-ideas:keep-my-ideas', text: 'x', frontmatter: {}, source: 'plugin' } as never)
+  await $.skill.prompt({ skill: 'sprigwatch:keep-my-ideas', text: 'x', frontmatter: {}, source: 'plugin' } as never)
   expect(state.toasts.join(' ')).toMatch(/\/ideas-panel.*narrow/)
 })
 
@@ -476,7 +476,7 @@ test('full screen, beside the chat and off the screen, chosen in the panel', asy
   await $.session.attach({ surface: 'desktop', clientId: 'a' } as never).catch(() => {})
   expect(state.opened).toBe(opens)
   // and one press on the flag above the message box brings it back
-  const band = await $.ui.mount({ plugin: 'keep-my-ideas', component: 'AbovePrompt', requestId: 'band', surface: 'desktop', props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 8, bodyColumns: 80, scroll: { offset: 0, bodyRows: 8 }, view: {} } } as never)
+  const band = await $.ui.mount({ plugin: 'sprigwatch', component: 'AbovePrompt', requestId: 'band', surface: 'desktop', props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 8, bodyColumns: 80, scroll: { offset: 0, bodyRows: 8 }, view: {} } } as never)
   await band.press({ key: 'open-panel' })
   expect(state.opened).toBe(opens + 1)
   expect(await band.find({ type: 'Button' })).toBe(undefined)
@@ -490,7 +490,7 @@ test('the panel beside the chat has a shape of its own, and the leafy window is 
   }
   const scene = { component: 'Backdrop', requestId: 'backdrop', surface: 'desktop' }
   const props = { scene: 'garden', glass: { blur: 3, opacity: 0.84 } }
-  const ours = await $.ui.mount({ plugin: 'keep-my-ideas', ...scene, props: { ...props, plugin: 'keep-my-ideas' } } as never)
+  const ours = await $.ui.mount({ plugin: 'sprigwatch', ...scene, props: { ...props, plugin: 'sprigwatch' } } as never)
   expect(await ours.find({ type: 'Svg' })).not.toBe(undefined)
 
   // Words lie over the leaves, so every leaf colour must leave even the quietest words readable.

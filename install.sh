@@ -67,8 +67,13 @@ claude_bin="$(find_claude || true)"
 if [ -n "$claude_bin" ]; then
   # "add" fails when the marketplace is already there, so only the install decides. The updates bring an old copy up.
   "$claude_bin" plugin marketplace add ZStorm-7/sprigwatch </dev/null >/dev/null 2>&1 || true
-  "$claude_bin" plugin marketplace update keep-my-ideas </dev/null >/dev/null 2>&1 || true
-  if "$claude_bin" plugin install keep-my-ideas@keep-my-ideas </dev/null && "$claude_bin" plugin update keep-my-ideas@keep-my-ideas </dev/null; then plugin=ok; else plugin=failed; fi
+  "$claude_bin" plugin marketplace update sprigwatch </dev/null >/dev/null 2>&1 || true
+  if "$claude_bin" plugin install sprigwatch@sprigwatch </dev/null && "$claude_bin" plugin update sprigwatch@sprigwatch </dev/null; then
+    plugin=ok
+    # The plugin was called keep-my-ideas before. Both at once would check every reply twice.
+    "$claude_bin" plugin uninstall keep-my-ideas@keep-my-ideas </dev/null >/dev/null 2>&1 || true
+    "$claude_bin" plugin marketplace remove keep-my-ideas </dev/null >/dev/null 2>&1 || true
+  else plugin=failed; fi
 fi
 
 dir="${KMI_HOME:-$HOME/.keep-my-ideas-app}"
@@ -103,7 +108,7 @@ said
 case "$plugin" in
   ok) echo "Installed the Claude Code plugin. Quit Claude, open it again and start a chat: its panel opens." ;;
   failed) echo "The Claude Code plugin did NOT install. See the error above, then run:"
-          echo "  claude plugin install keep-my-ideas@keep-my-ideas" ;;
+          echo "  claude plugin install sprigwatch@sprigwatch" ;;
   none) echo "Claude Code was not found, so the panel was not installed. Install Claude, then run this command again." ;;
 esac
 command -v python3 >/dev/null || echo "The panel's idea protection also needs python3: run  xcode-select --install"
