@@ -24,7 +24,7 @@ The strip stays out of sight. Push the cursor up to the top middle of the screen
 ## What it does
 
 - Lists every Claude Code, Codex and Gemini CLI chat from the last day, most urgent first.
-- **Harvest XP:** pick a finished chat's flower to earn XP: 10, plus 1 for each step that worked (up to 40), 10 for a clean run and 5 for each day of a streak. Three daily goals add more. Each level costs half as much again as the last, from Seed to Old Oak, and the Journal ranks your projects for the week. From level 10 your garden can **go to seed**: it starts again at level 1 and earns 10% more for each generation, up to double. It all stays on your computer.
+- **Harvest XP:** pick a finished chat's flower to earn XP: 10, plus 1 for each step that worked (up to 40), 10 for a clean run and 5 for each day of a streak. Three daily goals add more. Each level costs 4% more than the last, from Seed at level 1 to Old Oak at level 100 (about 120,000 XP), and the Journal ranks your projects for the week. At level 100 your garden can **go to seed**: it starts again at level 1 and earns 10% more for each generation, up to double. It all stays on your computer.
 - Has a **side panel** that docks to the right edge of your screen beside any AI tool: one chat in detail, with its steps, files and usage. Turn it on with the side-panel button, the menu bar icon or `Ctrl/Cmd + Alt + Space`; **Hide** folds it to a small tab. It floats over the window beside it rather than pushing it over.
 - Says why: a question waiting, a plan waiting for your OK, steps failing, the same step repeating, or a long silence.
 - Shows limits, reset times, and "full in about N at this pace".

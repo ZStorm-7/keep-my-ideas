@@ -2,9 +2,9 @@
 // Harvesting a finished chat's flower earns XP. Plain logic, so it can be tested.
 const { dayOf, DAY } = require('./week')
 
-const RANKS = [[1, 'Seed'], [3, 'Sprout'], [5, 'Sapling'], [7, 'Bloom'], [10, 'Grove'], [13, 'Old Oak']]
+const RANKS = [[1, 'Seed'], [10, 'Sprout'], [25, 'Sapling'], [45, 'Bloom'], [70, 'Grove'], [100, 'Old Oak']]
 /** From this level a garden can go to seed: start again at level 1, and earn more for good. */
-const SEED_AT = 10
+const SEED_AT = 100
 /** Each generation earns a tenth more, up to double. */
 const boost = seeds => 1 + Math.min(10, seeds || 0) / 10
 const GOALS = [
@@ -13,8 +13,9 @@ const GOALS = [
   { id: 'two', name: 'Harvest from 2 projects', xp: 20, done: today => new Set(today.map(e => e.project)).size >= 2 },
 ]
 
-/** Each level costs half as much again as the one before: 100, 150, 225, 338 and so on. Level 10 is about 7,500 XP in all. */
-const cost = at => Math.round(100 * 1.5 ** (at - 1))
+/** Each level costs 4% more than the one before, so the last ones cost nearly fifty times the first. Level 100 is about
+ *  120,000 XP in all. */
+const cost = at => Math.round(100 * 1.04 ** (at - 1))
 function level(total) {
   let at = 1
   let into = Math.max(0, Math.floor(total))

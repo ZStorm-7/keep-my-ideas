@@ -380,19 +380,22 @@ test('a streak counts days in a row, ranks follow levels, and old pressed flower
   const noon = d => new Date(2027, 0, d, 12).getTime()
   assert.equal(xp.streak([{ at: noon(1) }, { at: noon(2) }, { at: noon(3) }], noon(4)), 3)
   assert.equal(xp.streak([{ at: noon(1) }], noon(4)), 0)
-  assert.deepEqual([1, 3, 7, 40].map(xp.rank), ['Seed', 'Sprout', 'Bloom', 'Old Oak'])
-  assert.deepEqual([1, 2, 3, 10].map(xp.cost), [100, 150, 225, 3844])
+  assert.deepEqual([1, 10, 45, 100].map(xp.rank), ['Seed', 'Sprout', 'Bloom', 'Old Oak'])
+  assert.deepEqual([1, 2, 99].map(xp.cost), [100, 104, 4669])
   const settings = { xp: null, herbarium: [{ id: 'a', at: noon(1), project: 'p', worked: 12 }] }
   xp.carryOver(settings)
   assert.deepEqual([settings.xp, settings.herbarium[0].xp], [22, 22])
 })
 
-test('a garden goes to seed only from level 10, and each generation earns a tenth more', () => {
+test('a garden goes to seed only from level 100, and each generation earns a tenth more', () => {
   const xp = require('../src/core/xp')
   const noon = new Date(2027, 0, 1, 12).getTime()
-  const settings = { xp: 7000, seeds: 0, herbarium: [] }
+  const total = Array.from({ length: 99 }, (_, i) => xp.cost(i + 1)).reduce((a, b) => a + b)
+  const settings = { xp: total - 1, seeds: 0, herbarium: [] }
   assert.equal(xp.goToSeed(settings), false)
-  settings.xp = 7600
+  assert.equal(xp.level(settings.xp).level, 99)
+  settings.xp = total
+  assert.equal(xp.level(settings.xp).level, 100)
   assert.equal(xp.standing(settings, noon).canSeed, true)
   assert.equal(xp.goToSeed(settings), true)
   assert.deepEqual([settings.xp, settings.seeds, xp.level(settings.xp).level, xp.standing(settings, noon).boost], [0, 1, 1, 10])
