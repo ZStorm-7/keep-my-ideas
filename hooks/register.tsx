@@ -624,13 +624,7 @@ export const register: Register = on => {
       clear: () => change($, now => ({ ...now, problems: [] })),
       refresh: () => refreshIdeas($),
       seat: to => seat($, to),
-      hide: async () => {
-        await hide($)
-        // The app closes its side column only when a person closes a tab; a plugin cannot do it for them.
-        if ((e.props as { placement?: string }).placement !== 'full') {
-          $.ui.toast('Panel hidden. The empty column is the app’s: close it with the button at the top right. Next time, the ✕ on the tab does both.')
-        }
-      },
+      hide: () => hide($),
       grow: async wanted => {
         await $.store.set('garden', wanted)
         await grow($, wanted)
