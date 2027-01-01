@@ -402,3 +402,24 @@ test('a garden goes to seed only from level 100, and each generation earns a ten
   assert.equal(xp.harvest(settings, { id: 'a', project: 'p', title: 't', worked: 30, failed: 0 }, noon).gain, 55 + 20) // 50 and a tenth, plus the clean goal
   assert.equal(xp.boost(50), 2)
 })
+
+test('the panel installer finds Claude inside the desktop app, and only the last step decides', async () => {
+  const panel = require('../src/core/panel')
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'panel-'))
+  assert.equal(panel.installed(home), false)
+  const versions = ['2.1.9', '2.1.10'].map(v => path.join(home, 'Library', 'Application Support', 'Claude', 'claude-code', v, 'claude.app', 'Contents', 'MacOS'))
+  for (const dir of versions) {
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(dir, 'claude'), '')
+  }
+  const found = panel.findClaude(home, { PATH: '' }, 'darwin')
+  // A claude installed for the whole computer comes first; without one, the newest inside the app.
+  if (!['/opt/homebrew/bin/claude', '/usr/local/bin/claude'].includes(found)) assert.equal(found, path.join(versions[1], 'claude'))
+  const asked = []
+  assert.equal(await panel.install('claude', async (_, args) => (asked.push(args[1]), args[1] === 'install')), true)
+  assert.deepEqual(asked, ['marketplace', 'marketplace', 'install'])
+  assert.equal(await panel.install('claude', async () => false), false)
+  fs.mkdirSync(path.join(home, '.claude', 'plugins'), { recursive: true })
+  fs.writeFileSync(path.join(home, '.claude', 'plugins', 'installed_plugins.json'), JSON.stringify({ plugins: { [panel.NAME]: [] } }))
+  assert.equal(panel.installed(home), true)
+})

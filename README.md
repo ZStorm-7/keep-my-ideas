@@ -35,7 +35,7 @@ curl -fsSL https://raw.githubusercontent.com/ZStorm-7/keep-my-ideas/main/install
 irm https://raw.githubusercontent.com/ZStorm-7/keep-my-ideas/main/install.ps1 | iex
 ```
 
-Chatlight opens by itself, then again whenever you sign in; its menu bar icon turns that off. **You do not need Claude open.** Push the cursor up to the top middle of the screen to bring it down. [More about Chatlight](chatlight/README.md).
+Either one brings the other: the first time Chatlight opens it adds the panel to Claude Code (and says so), and the panel has a button for Chatlight. Chatlight opens by itself, then again whenever you sign in; its menu bar icon turns that off. **You do not need Claude open.** Push the cursor up to the top middle of the screen to bring it down. [More about Chatlight](chatlight/README.md).
 
 You can also [download it](https://github.com/ZStorm-7/keep-my-ideas/releases/latest). The app is not signed by Apple or Microsoft, so a browser download gets a warning: on a Mac try to open it once, then choose **Open Anyway** in System Settings, Privacy & Security; on Windows choose **More info**, then **Run anyway**.
 
@@ -50,7 +50,7 @@ claude plugin marketplace add ZStorm-7/keep-my-ideas
 claude plugin install keep-my-ideas@keep-my-ideas
 ```
 
-Then start a new Claude Code session.
+Then start a new Claude Code session. On a Mac its panel then offers **Get the top bar**, which installs Chatlight in one press.
 
 ### Gemini CLI, Codex and other agents
 Get a copy that stays in one place, then run `setup` from your project folder:

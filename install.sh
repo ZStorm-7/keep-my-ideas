@@ -29,6 +29,17 @@ chatlight() {
   rm -rf "${work:?}"
 }
 
+# The panel in Claude uses these two: is Chatlight here, and get only Chatlight.
+case "${1:-}" in
+  --has-app)
+    [ "$(uname -s)" = Darwin ] || exit 3
+    [ -d /Applications/Chatlight.app ] || [ -d "$HOME/Applications/Chatlight.app" ]
+    exit ;;
+  --app-only)
+    [ "$(uname -s)" = Darwin ] || exit 3
+    if chatlight; then exit 0; else exit 1; fi ;;
+esac
+
 app=none
 if [ "$(uname -s)" = Darwin ] && [ "${1:-}" != --no-app ]; then
   if chatlight; then app=ok; else app=failed; fi

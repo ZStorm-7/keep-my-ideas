@@ -21,6 +21,7 @@ export type Actions = {
   hide: () => Promise<unknown>
   grow: (on: boolean) => Promise<unknown>
   compare: () => Promise<unknown>
+  getApp: () => Promise<unknown>
   rename: (id: string) => Promise<unknown>
   named: (id: string, value: string) => Promise<unknown>
 }
@@ -565,6 +566,13 @@ export function draw(
     const main = (
       <Box flexDirection="column" gap={1}>
         {needs > 0 && ideaBlock(left)}
+        {(b.app === 'missing' || b.app === 'installing' || b.app === 'failed') && (
+          <Box flexDirection="column" gap={1} borderStyle="round" borderColor={C.card} backgroundColor={C.card} paddingX={2} paddingY={1}>
+            <Text weight="semibold" color={C.ink}>Chatlight, the top bar</Text>
+            <Text color={C.soft}>{b.app === 'installing' ? 'Downloading about 110 MB. This takes a minute or two.' : b.app === 'failed' ? 'That did not work. Check your internet connection and try again.' : 'A strip at the top of your screen that shows all your chats. About 110 MB.'}</Text>
+            {b.app !== 'installing' && <Box>{press('get-app', 'Get the top bar', 'filled', act.getApp)}</Box>}
+          </Box>
+        )}
         {show(
           sheet.now(left, {
             busy: b.busy,

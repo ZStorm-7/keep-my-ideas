@@ -246,3 +246,4 @@ button.heading { color: var(--dim); transition: color .15s; } button.heading:hov
 @keyframes flap { from { transform: scaleX(1); } to { transform: scaleX(.3); } }
 @keyframes flutter { 0% { opacity: 0; transform: translate(0, 0); } 6% { opacity: 1; } 25% { transform: translate(190px, -26px) rotate(12deg); } 48% { transform: translate(370px, 18px) rotate(-8deg); } 72% { opacity: 1; transform: translate(590px, -20px) rotate(10deg); } 84%, 100% { opacity: 0; transform: translate(780px, 4px); } }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } #climber .grown { stroke-dashoffset: 0; } }
+.offer button { margin-top: 8px; }

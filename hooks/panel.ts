@@ -49,6 +49,7 @@ export const EMPTY: Board = {
   garden: false,
   pane: 'skill-receipt',
   pictureButtons: false,
+  app: '',
 }
 
 const SECRETS: [RegExp, string][] = [

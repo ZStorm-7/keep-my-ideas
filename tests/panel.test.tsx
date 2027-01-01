@@ -22,7 +22,7 @@ const PANE = {
 const USED = { input_tokens: 1200, output_tokens: 300, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
 
 /** Stands in for the engine and for kmi.py. */
-function engine(on: any, past: object[] = [], held = '') {
+function engine(on: any, past: object[] = [], held = '', over: { app?: (argv: string[]) => number } = {}) {
   const state = {
     clock: null as any,
     ran: [] as string[][],
@@ -75,6 +75,7 @@ function engine(on: any, past: object[] = [], held = '') {
   on('process.run', (_: unknown, e: any) => {
     const argv: string[] = [...e.argv]
     state.ran.push(argv)
+    if (over.app && argv[0] === 'sh') return { value: { exitCode: over.app(argv), stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
     if (argv.includes('history')) {
       return { value: { exitCode: 0, stdout: JSON.stringify(past), stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
     }
@@ -532,4 +533,17 @@ test('a press puts the person back where they were, unless they have scrolled on
   expect(place.stillWanted(mark)).toBe(false)
   place.forget()
   expect(place.press()).toBe(null)
+})
+
+test('a Mac without Chatlight is offered it, and only the press fetches it', async ($, on) => {
+  const ran: string[] = []
+  const state = engine(on, [], '', { app: argv => (ran.push(argv.at(-1)!), argv.at(-1) === '--has-app' ? 1 : 0) })
+  await $.session.start({ cwd: '/work', surface: 'desktop', isInteractive: true })
+  await $.command.run({ command: 'ideas-panel', args: '' } as never)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(ran).not.toContain('--app-only')
+  await ui.press({ key: 'get-app' })
+  expect(ran).toContain('--app-only')
+  expect(await ui.find({ key: 'get-app' })).toBe(undefined)
+  expect(state).not.toBe(undefined)
 })

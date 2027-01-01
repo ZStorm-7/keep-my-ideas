@@ -211,10 +211,29 @@ async function own($: EngineInterface) {
   const id = await $.session.id()
   const was = await read($, board)
   if (was.me === id) return
-  const fresh = was.me === '' ? was : { ...EMPTY, cwd: was.cwd, shot: was.shot, limits: was.limits, warned: was.warned, codex: was.codex, protected: was.protected, history: was.history, hidden: was.hidden, placed: was.placed, garden: was.garden, pane: was.pane, pictureButtons: was.pictureButtons }
+  const fresh = was.me === '' ? was : { ...EMPTY, cwd: was.cwd, shot: was.shot, limits: was.limits, warned: was.warned, codex: was.codex, protected: was.protected, history: was.history, hidden: was.hidden, placed: was.placed, garden: was.garden, pane: was.pane, pictureButtons: was.pictureButtons, app: was.app }
   const rows = was.me === '' && was.requests.length > 0 ? [] : await $.session.messages().catch(() => [])
   await change($, () => ({ ...storyFrom(fresh, Array.isArray(rows) ? (rows as never) : []), me: id }))
   await facts($)
+}
+
+/** Downloading the panel offers Chatlight too. Nothing is fetched until the person presses the button. */
+async function findApp($: EngineInterface) {
+  const { app } = await read($, board)
+  if (app === 'installed' || app === 'installing') return
+  const ran = await $.process.run(['sh', `${$.plugin.root}/install.sh`, '--has-app'], { timeoutMs: 5000 }).catch(() => null)
+  // 1 is a Mac without it. Anything else, there is nothing to offer here.
+  const found = ran?.exitCode === 1 ? (app === 'failed' ? 'failed' : 'missing') : ran?.exitCode === 0 ? 'installed' : ''
+  if (found !== app) await change($, now => ({ ...now, app: found }))
+}
+
+async function getApp($: EngineInterface) {
+  if ((await read($, board)).app === 'installing') return
+  await change($, now => ({ ...now, app: 'installing' }))
+  const ran = await $.process.run(['sh', `${$.plugin.root}/install.sh`, '--app-only'], { timeoutMs: 600_000 }).catch(() => null)
+  const ok = ran?.exitCode === 0
+  await change($, now => ({ ...now, app: ok ? 'installed' : 'failed' }))
+  $.ui.toast(ok ? 'Chatlight is running. Push the cursor to the top middle of your screen.' : 'Chatlight did not install. You can download it from the releases page on GitHub.')
 }
 
 /** What kind of chat this is: its model and git branch. */
@@ -312,6 +331,7 @@ async function tick($: EngineInterface) {
     }
     if (beat % 30 === 5) await refreshGoals($).catch(() => {})
     if (beat % 15 === 0) await facts($).catch(() => {})
+    if (beat % 15 === 0) await findApp($).catch(() => {})
     if (beat % 30 === 0) await refreshCodex($)
   } finally {
     isBusy = false
@@ -366,6 +386,7 @@ async function open($: EngineInterface) {
   const opened = await $.ui.open({ id: (await read($, board)).pane, title: TITLE })
   await change($, now => ({ ...now, placed: opened.isPlaced }))
   await own($).catch(() => {})
+  await findApp($).catch(() => {})
   await refreshIdeas($)
   await refreshAgents($)
   await refreshCodex($)
@@ -667,6 +688,7 @@ export const register: Register = on => {
         await $.store.set('garden', wanted)
         await grow($, wanted)
       }),
+      getApp: holding($, () => getApp($)),
       compare: async () => {
         const { shot: now } = await read($, board)
         await shot($, ['open', now.page]).catch(error => problem($, 'open-shot', `Could not open it: ${String(error)}`))

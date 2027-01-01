@@ -121,6 +121,8 @@ export type Board = {
   pane: string
   /** Whether this version of Claude Code takes a picture inside a button. */
   pictureButtons: boolean
+  /** Whether Chatlight, the strip at the top of the screen, is on this Mac. Empty until known. */
+  app: '' | 'missing' | 'installing' | 'failed' | 'installed'
 }
 
 declare module 'claude-code' {

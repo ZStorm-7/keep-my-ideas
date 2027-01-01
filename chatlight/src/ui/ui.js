@@ -372,6 +372,15 @@ function drawNow() {
     if (key === 'urgent') sections.push(...warnings.splice(0))
   }
   sections.unshift(...warnings) // nothing urgent: the warning leads
+  if (state.panel) {
+    const offer = keep('panel offer', () => el('div', { className: 'tile offer' }, el('div', { className: 'heading' }, el('span', { textContent: 'The panel in Claude' })), el('p', { className: 'hint' }),
+      el('button', { type: 'button', className: 'action', onclick: () => api.act('install-panel') })))
+    say(offer.querySelector('p'), state.panel === 'installing' ? 'Adding it now. This takes a moment.' : state.panel === 'failed' ? 'That did not work. Check your internet connection and try again.' : 'Each Claude Code chat can have its own panel beside it.')
+    const button = offer.querySelector('button')
+    button.disabled = state.panel === 'installing'
+    say(button, state.panel === 'installing' ? 'Adding…' : 'Install the Claude panel')
+    sections.unshift(offer)
+  }
   if (shown.length === 0) {
     const empty = keep('empty', () => el('div', { className: 'empty' }, vine.glyph('working'), el('strong'), el('p')))
     say(empty.querySelector('strong'), search ? 'No chats match' : 'Nothing planted yet')

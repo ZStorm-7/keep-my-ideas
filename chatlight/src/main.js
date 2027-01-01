@@ -16,6 +16,7 @@ const autohide = require('./core/autohide')
 const dock = require('./core/dock')
 const column = require('./core/column')
 const xp = require('./core/xp')
+const claudePanel = require('./core/panel')
 
 const DEMO = process.argv.includes('--demo')
 const BAR = { width: 660, height: 74 } // the vines, below the menu bar band the strip covers
@@ -26,7 +27,7 @@ const THEMES = ['light', 'dark', 'system']
 let win, tray, last
 let side // the panel docked at the edge, when it is wanted
 const feed = [] // what changed since the strip started, newest first
-const defaults = { notify: true, sound: true, sfx: true, privacy: false, pinned: [], muted: [], snoozeUntil: 0, autoStart: false, autoHide: true, peek: false, bud: true, weekNote: 0, theme: 'light', look: 0, picked: {}, herbarium: [], xp: null, seeds: 0, away: {}, dock: false, dockFolded: false, dockWide: false, closeColumn: false }
+const defaults = { notify: true, sound: true, sfx: true, privacy: false, pinned: [], muted: [], snoozeUntil: 0, autoStart: false, autoHide: true, peek: false, bud: true, weekNote: 0, theme: 'light', look: 0, picked: {}, herbarium: [], panelOffered: false, xp: null, seeds: 0, away: {}, dock: false, dockFolded: false, dockWide: false, closeColumn: false }
 let settings = { ...defaults }
 let firstStart = false
 
@@ -137,6 +138,37 @@ function watchAsks() {
   }
 }
 
+// ---------- the panel in Claude ----------
+let panelState = '' // 'missing', 'installing', 'failed', or '' when there is nothing to offer
+const checkPanel = () => {
+  if (DEMO || panelState === 'installing') return
+  const missing = !claudePanel.installed() && Boolean(claudePanel.findClaude())
+  panelState = !missing ? '' : panelState === 'failed' ? 'failed' : 'missing'
+}
+
+async function addPanel() {
+  const claude = claudePanel.findClaude()
+  if (!claude || panelState === 'installing') return
+  panelState = 'installing'
+  changed()
+  const ok = (await claudePanel.install(claude)) && claudePanel.installed()
+  panelState = ok ? '' : 'failed'
+  if (Notification.isSupported()) {
+    const body = ok ? 'Quit Claude and open it again to see it. To remove it: claude plugin uninstall keep-my-ideas' : 'Open the strip to try again.'
+    new Notification({ title: ok ? 'Chatlight added its panel to Claude Code' : 'The Claude panel was not added', body }).show()
+  }
+  changed()
+}
+
+/** Downloading Chatlight gets the panel too: once, on the first start of the installed app. */
+function offerPanel() {
+  checkPanel()
+  if (!app.isPackaged || DEMO || settings.panelOffered) return
+  settings.panelOffered = true
+  save()
+  if (panelState === 'missing') void addPanel()
+}
+
 let busy = false
 async function tick() {
   if (!win || win.isDestroyed()) return
@@ -145,6 +177,7 @@ async function tick() {
   clearTimeout(timer)
   if (!DEMO) watch()
   lookedAt = Date.now()
+  if (panelState) checkPanel() // it may have been added some other way
   try {
     await look()
   } catch (error) {
@@ -186,7 +219,7 @@ async function look() {
   }
   last = next
   greetTheWeek(now)
-  send('state', { ...next, settings, keepOpen, standing: xp.standing(settings, now) })
+  send('state', { ...next, settings, keepOpen, standing: xp.standing(settings, now), panel: panelState })
   tellSide()
   tray?.setToolTip(`Chatlight: ${next.counts.needsYou} need you, ${next.counts.stuck} stuck, ${next.counts.working} working`)
 }
@@ -345,6 +378,7 @@ function menu() {
     toggle('Tuck away when the cursor leaves', 'autoHide'),
     toggle('Show a plant under the notch', 'bud'),
     toggle('Side panel', 'dock'),
+    { label: 'Add the panel to Claude Code', click: () => act('install-panel') },
     ...(process.platform === 'darwin' ? [toggle('Close Claude’s empty column after Hide', 'closeColumn')] : []),
     toggle('Peek when a chat needs me', 'peek'),
     { type: 'separator' },
@@ -370,11 +404,12 @@ function act(name, value) {
     memo.peekUntil = 0 // opened from the keyboard and folded again: nothing holds it any more
     if (!value && keepOpen) {
       keepOpen = false // folding it by hand ends "Keep open", or the bar would never go
-      send('state', { ...last, settings, keepOpen, standing: xp.standing(settings, Date.now()) })
+      send('state', { ...last, settings, keepOpen, standing: xp.standing(settings, Date.now()), panel: panelState })
     }
     return setMode(value ? 'panel' : 'bar')
   }
   if (name === 'week') return void tellWeek()
+  if (name === 'install-panel') return void addPanel()
   if (name === 'jump') {
     if (!chat) return
     // Claude answers a link to an archived chat with its main screen, so say what is going on instead.
@@ -396,7 +431,7 @@ function act(name, value) {
   if (name === 'dismiss') {
     // Closing also ends "Keep open". With tucking turned off, only the panel folds.
     keepOpen = false
-    send('state', { ...last, settings, keepOpen, standing: xp.standing(settings, Date.now()) })
+    send('state', { ...last, settings, keepOpen, standing: xp.standing(settings, Date.now()), panel: panelState })
     return setMode(settings.autoHide ? 'tucked' : 'bar')
   }
   if (name === 'toggle' && ['notify', 'sound', 'sfx', 'privacy', 'autoStart', 'autoHide', 'peek', 'bud', 'dock', 'dockFolded', 'dockWide', 'closeColumn'].includes(value)) {
@@ -443,7 +478,7 @@ function act(name, value) {
   if (name === 'copy-summary' && last) clipboard.writeText(settings.privacy ? 'Hide chat text is on.' : summary(last))
   save()
   if (tray) menu()
-  send('state', { ...last, settings, keepOpen, standing: xp.standing(settings, Date.now()) })
+  send('state', { ...last, settings, keepOpen, standing: xp.standing(settings, Date.now()), panel: panelState })
   tellSide()
 }
 
@@ -504,6 +539,7 @@ app.whenReady().then(() => {
   })
   docked()
   watchAsks()
+  offerPanel()
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'ui', process.platform === 'darwin' ? 'trayTemplate.png' : 'tray.png')))
   menu()
   globalShortcut.register('CommandOrControl+Shift+Space', () => {
