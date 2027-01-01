@@ -6,13 +6,16 @@ import { EMPTY, FORGET_MS, LIVE_MS, add, askInto, askedText, endRequest, stepInt
 import { draw, wayBack } from './view'
 import type { Board, IdeaChange, Limit, Live } from '../types'
 
+// The desktop app reads the seat asked for only when it first sees a panel, and drops it for an id it already knows. So a
+// change of seat goes to the other id, which is new to it: under one id, Small came back as Side.
 const PANE = 'skill-receipt'
+const OTHER = 'skill-receipt-2'
 const COMMAND = 'ideas-panel'
 const TITLE = 'This chat'
 const WARN_AT = 80
 const SHOT_COMMAND = 'ideas-shot'
 
-const board = atom({ plugin: 'keep-my-ideas', key: 'board' } as const, EMPTY, { shape: 'board-11' })
+const board = atom({ plugin: 'keep-my-ideas', key: 'board' } as const, EMPTY, { shape: 'board-12' })
 
 /** Writes only what differs: every write redraws the panel, which disturbs scrolling and restarts motion. */
 const change = async ($: EngineInterface, fn: (now: Board) => Board) => {
@@ -208,7 +211,7 @@ async function own($: EngineInterface) {
   const id = await $.session.id()
   const was = await read($, board)
   if (was.me === id) return
-  const fresh = was.me === '' ? was : { ...EMPTY, cwd: was.cwd, shot: was.shot, limits: was.limits, warned: was.warned, codex: was.codex, protected: was.protected, history: was.history, hidden: was.hidden, placed: was.placed, garden: was.garden, pictureButtons: was.pictureButtons }
+  const fresh = was.me === '' ? was : { ...EMPTY, cwd: was.cwd, shot: was.shot, limits: was.limits, warned: was.warned, codex: was.codex, protected: was.protected, history: was.history, hidden: was.hidden, placed: was.placed, garden: was.garden, pane: was.pane, pictureButtons: was.pictureButtons }
   const rows = was.me === '' && was.requests.length > 0 ? [] : await $.session.messages().catch(() => [])
   await change($, () => ({ ...storyFrom(fresh, Array.isArray(rows) ? (rows as never) : []), me: id }))
   await facts($)
@@ -321,11 +324,13 @@ type Seat = 'side' | 'full' | 'small'
 
 async function seat($: EngineInterface, to: Seat) {
   // Leaving the whole window or the small card for the side needs a fresh start: a seat is only asked for as it opens.
-  await $.ui.close({ id: PANE }).catch(() => {})
-  await change($, now => ({ ...now, hidden: false }))
+  const from = (await read($, board)).pane
+  const pane = from === PANE ? OTHER : PANE
+  await $.ui.close({ id: from }).catch(() => {})
+  await change($, now => ({ ...now, hidden: false, pane }))
   // 'full' is newer than some versions' types; those that do not know it open the panel beside the chat.
   const placement = (to === 'full' ? 'full' : 'widget') as 'widget'
-  const opened = await $.ui.open({ id: PANE, title: TITLE, ...(to === 'side' ? {} : { placement }) })
+  const opened = await $.ui.open({ id: pane, title: TITLE, ...(to === 'side' ? {} : { placement }) })
   await change($, now => ({ ...now, placed: opened.isPlaced }))
   if (!opened.isPlaced) $.ui.toast(short(`The panel could not open here. ${opened.reason}`, 200))
 }
@@ -340,11 +345,11 @@ async function grow($: EngineInterface, wanted: boolean) {
 
 async function hide($: EngineInterface) {
   await change($, now => ({ ...now, hidden: true }))
-  await $.ui.close({ id: PANE })
+  await $.ui.close({ id: (await read($, board)).pane })
 }
 
 async function open($: EngineInterface) {
-  const opened = await $.ui.open({ id: PANE, title: TITLE })
+  const opened = await $.ui.open({ id: (await read($, board)).pane, title: TITLE })
   await change($, now => ({ ...now, placed: opened.isPlaced }))
   await own($).catch(() => {})
   await refreshIdeas($)
@@ -402,7 +407,7 @@ export const register: Register = on => {
   // Closed by the person: stay closed in this chat. Other chats keep theirs.
   on('ui.close', async ($, e, next) => {
     const out = await next(e)
-    if (e.id === PANE && e.origin.kind === 'person') await change($, now => ({ ...now, hidden: true }))
+    if ((e.id === PANE || e.id === OTHER) && e.origin.kind === 'person') await change($, now => ({ ...now, hidden: true }))
 
     return out
   })
@@ -587,8 +592,10 @@ export const register: Register = on => {
     })
   })
 
-  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) =>
-    draw($, e, await read($, board), await $.clock.now(), {
+  on('ui.render', { component: 'Pane' }, async ($, e, next) => {
+    if (e.requestId !== PANE && e.requestId !== OTHER) return next(e)
+
+    return draw($, e, await read($, board), await $.clock.now(), {
       preview: id => previewRestore($, id),
       cancel: () => change($, now => ({ ...now, preview: null })),
       restore: id => answerIdea($, 'restore', id),
@@ -616,6 +623,6 @@ export const register: Register = on => {
           nicknames: name ? { ...now.nicknames, [id]: name } : now.nicknames,
         }))
       },
-    }),
-  )
+    })
+  })
 }

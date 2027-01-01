@@ -498,9 +498,12 @@ export function draw(
 
     if (placement === 'widget') {
       return (
-        <Box flexDirection="column" gap={1} paddingX={1} paddingY={1} backgroundColor={C.ground}>
-          {show(sheet.glance(Math.min(all, 420), { title, word: moodWord, mood, step, marks, share: b.goals.length > 0 ? [done, b.goals.length] : null }))}
-          {seats}
+        <Box flexDirection="column" backgroundColor={sheet.glanceFill(mood)} minHeight={e.props.scroll?.bodyRows}>
+          {show(sheet.glance(Math.min(all, 360), { title, word: moodWord, mood, step, share: b.goals.length > 0 ? [done, b.goals.length] : null }))}
+          <Box justifyContent="flex-end" paddingX={1}>
+            {press('seat-side', 'Bigger', 'quiet', () => act.seat('side'))}
+            {press('seat-hide', 'Hide', 'quiet', act.hide)}
+          </Box>
         </Box>
       )
     }

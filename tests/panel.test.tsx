@@ -29,6 +29,7 @@ function engine(on: any, past: object[] = [], held = '') {
     opened: 0,
     closed: 0,
     seats: [] as string[],
+    ids: [] as string[],
     changes: [{ id: 'abc123', file: 'ideas.md', before: '- Monday videos', after: '- Friday videos' }] as object[],
   }
   state.clock = mock.clock(on)
@@ -36,6 +37,7 @@ function engine(on: any, past: object[] = [], held = '') {
   on('ui.open', (_: unknown, e: any) => {
     state.opened++
     state.seats.push(e.placement ?? 'side')
+    state.ids.push(e.id)
     return { value: held ? { isPlaced: false, reason: held } : { isPlaced: true } }
   })
   on('ui.close', () => {
@@ -459,6 +461,9 @@ test('full screen, small and off the screen, chosen in the panel', async ($, on)
   // Versions before the whole-window seat open it beside the chat instead.
   expect(['full', 'side']).toContain(state.seats.at(-2)!)
   expect(state.seats.at(-1)).toBe('widget')
+  // the app drops a seat asked for under an id it already has, so each change of seat must come under the other one
+  expect(state.ids.at(-1)).not.toBe(state.ids.at(-2)!)
+  expect(state.ids.at(-2)).not.toBe(state.ids.at(-3)!)
   const before = state.closed
   const opens = state.opened
   await ui.press({ key: 'seat-hide' })

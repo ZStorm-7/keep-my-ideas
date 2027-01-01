@@ -47,6 +47,7 @@ export const EMPTY: Board = {
   hidden: false,
   placed: false,
   garden: false,
+  pane: 'skill-receipt',
   pictureButtons: false,
 }
 

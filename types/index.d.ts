@@ -117,6 +117,8 @@ export type Board = {
   placed: boolean
   /** Whether the garden scene stands behind the whole window. */
   garden: boolean
+  /** Which of its two ids the panel is open under. */
+  pane: string
   /** Whether this version of Claude Code takes a picture inside a button. */
   pictureButtons: boolean
 }

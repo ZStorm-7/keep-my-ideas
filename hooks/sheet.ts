@@ -418,35 +418,33 @@ export const button = (words: string, look: 'filled' | 'outline' | 'chosen' | 'q
   return done(s, 32, words)
 }
 
-/** The way back: a flag planted where the panel was. Its colour says how the chat is doing. */
+/** The way back, one slim line high: solid green, so it stands out on a dark chat and on a light one. The dot says how the
+ *  chat is doing, and breathes so the eye finds it. */
 export const flag = (word: string, mood: string): Picture => {
   const words = 'Open panel'
-  const width = Math.round(measure('bold', 13, words) + 62)
+  const width = Math.round(measure('bold', 12.5, words) + 52)
   const s = new Sheet(width)
-  const fill = mood === 'stuck' ? C.pink : mood === 'working' ? C.mint : C.butter
-  const pole = width - 18
-  s.add(`<path d="M${pole} 4H6l7 12.5l-7 12.5H${pole}z" fill="${fill}" stroke="${C.ink}" stroke-width="1.6" stroke-linejoin="round"/><path d="M${pole} 2.5V41" stroke="#7fa868" stroke-width="2.6" stroke-linecap="round"/><g class="m sway">${daisy(width - 8, 42, 24, -1, 6.5)}</g>`)
-  s.text(words, 22, 21, { face: 'bold', size: 13 })
+  const dot = mood === 'stuck' ? '#f0a48f' : mood === 'needs' ? '#f5cf6b' : '#bfe09a'
+  s.add(`<path d="M13 1H${width - 3}l-7 11l7 11H13a11 11 0 0 1 0-22z" fill="${C.green}" stroke="#a5cb86" stroke-width="1.4" stroke-linejoin="round"/>`)
+  s.add(`<circle class="m ring" cx="14" cy="12" r="4" fill="${dot}"/><circle cx="14" cy="12" r="4" fill="${dot}"/>`)
+  s.text(words, 25, 16.4, { face: 'bold', size: 12.5, fill: C.card })
 
-  return done(s, 42, `Open the panel. ${word}`)
+  return done(s, 24, `Open the panel. ${word}`)
 }
 
 /** The small card: what a glance needs. */
-export const glance = (width: number, { title, word, mood, step, marks, share }: { title: string; word: string; mood: string; step: string; marks: string; share: [number, number] | null }): Picture =>
-  card(width, mood === 'needs' ? C.butter : mood === 'stuck' ? C.pink : C.card, `${word}. ${title}. ${step}`, s => {
-    const room = width - 2 * PAD
-    pill(s, word, PAD, 16, mood === 'working' ? C.mint : C.stone)
-    let y = 64
-    y += s.lines(title, PAD, y, room, { face: 'serif', size: 18, most: 2, lead: 1.2 })
-    if (step !== '') y += s.lines(step, PAD, y, room, { size: 13, fill: C.soft, most: 1 })
-    if (marks !== '') {
-      vine(s, marks, PAD, y + 10, room - 6)
-      y += 32
-    }
-    if (share) {
-      bar(s, PAD, y, room, share[0] / Math.max(1, share[1]), C.green, C.mint, 10)
-      y += 28
-    }
+export const glanceFill = (mood: string): string => (mood === 'needs' ? C.butter : mood === 'stuck' ? C.pink : mood === 'working' ? C.mint : C.card)
 
-    return y + 4
+/** Three lines and no more: how it is going, what was asked, what it is doing. */
+export const glance = (width: number, { title, word, mood, step, share }: { title: string; word: string; mood: string; step: string; share: [number, number] | null }): Picture =>
+  card(width, glanceFill(mood), `${word}. ${title}. ${step}`, s => {
+    const left = 46
+    const room = width - left - 14
+    s.add(`<g class="m ${mood === 'working' ? 'spin' : 'sway'}">${Array.from({ length: 10 }, (_, i) => leaf(23, 26, i * 36, 12, 3, '#fffef8')).join('')}<circle cx="23" cy="26" r="4" fill="#eebc52" stroke="${C.dark}" stroke-width="1.1"/></g>`)
+    s.text(share ? `${word}, ${share[0]} of ${share[1]} done` : word, left, 20, { size: 11.5, fill: C.soft, fit: room })
+    s.lines(title, left, 38, room, { face: 'bold', size: 14, most: 1 })
+    if (step !== '') s.lines(step, left, 55, room, { size: 12, fill: C.soft, most: 1 })
+    if (share) bar(s, left, 63, room, share[0] / Math.max(1, share[1]), C.green, C.card, 5)
+
+    return share ? 74 : 64
   })
