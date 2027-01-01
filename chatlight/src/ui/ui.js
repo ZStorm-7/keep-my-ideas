@@ -208,14 +208,14 @@ function makeCard(id) {
     steps: vine.draw('svg', { class: 'steps', viewBox: '0 0 248 20', role: 'img' }),
     error: el('p', { className: 'error secret' }), memory: el('p', { className: 'memory' }),
     main: el('button', { type: 'button', className: 'action main' }),
-    go: tool('go', 'jump', 'Go to the chat'), pin: tool('star', 'pin', 'Keep at the top'), mute: tool('bell', 'mute', 'Mute alerts'), folder: tool('folder', 'folder', 'Open the folder'), resume: tool('terminal', 'copy-resume', 'Copy the resume command'),
+    go: tool('go', 'jump', 'Go to the chat'), pin: tool('star', 'pin', 'Keep at the top'), mute: tool('bell', 'mute', 'Mute alerts'), folder: tool('folder', 'folder', 'Open the folder'), resume: tool('terminal', 'copy-resume', 'Copy the resume command'), away: tool('close', 'away', 'Remove from the garden'),
   }
   const card = el('article', { className: 'chat', tabIndex: 0 },
     part.pot,
     el('div', { className: 'body' },
       el('div', { className: 'top' }, part.title, el('span', { className: 'chip' }, part.word, part.time)),
       part.why, part.error, part.steps, part.meta, part.memory),
-    el('div', { className: 'drawer' }, el('div', { className: 'actions' }, part.main, el('span', { className: 'gap' }), part.go, part.pin, part.mute, part.folder, part.resume)))
+    el('div', { className: 'drawer' }, el('div', { className: 'actions' }, part.main, el('span', { className: 'gap' }), part.go, part.pin, part.mute, part.folder, part.resume, part.away)))
   const cell = el('li', { className: 'cell', data: { chat: id } }, card)
   for (const b of card.querySelectorAll('[data-act]')) b.dataset.value = id
   // The light on a card follows the cursor.
@@ -789,6 +789,13 @@ $('now').addEventListener('click', e => {
   if (!b) return
   const act = b.dataset.act
   if (act === 'jump') return jumpTo(b.dataset.value)
+  if (act === 'away') {
+    const id = b.dataset.value
+    sound.play('off')
+    play(cards.get(id)?.card, [{ opacity: 1 }, { opacity: 0, transform: 'scale(.9)' }], 200, 'ease-in', { fill: 'forwards' })?.finished.then(a => setTimeout(() => a.cancel(), 1500))
+    api.act('away', id)
+    return toast('Removed. It comes back if you ask it something new.', () => api.act('back', id))
+  }
   if (act.startsWith('copy')) {
     sound.play('copy')
     toast('Resume command copied. Paste it in a terminal.')

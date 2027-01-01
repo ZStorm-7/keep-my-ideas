@@ -22,7 +22,7 @@ const THEMES = ['dark', 'light', 'system']
 
 let win, tray, last
 const feed = [] // what changed since the strip started, newest first
-const defaults = { notify: true, sound: true, sfx: true, privacy: false, pinned: [], muted: [], snoozeUntil: 0, autoStart: false, autoHide: true, peek: false, bud: true, weekNote: 0, theme: 'dark', picked: {}, herbarium: [] }
+const defaults = { notify: true, sound: true, sfx: true, privacy: false, pinned: [], muted: [], snoozeUntil: 0, autoStart: false, autoHide: true, peek: false, bud: true, weekNote: 0, theme: 'dark', picked: {}, herbarium: [], away: {} }
 let settings = { ...defaults }
 let firstStart = false
 
@@ -80,7 +80,7 @@ function ask(job) {
       done(value)
     }
     asked.set(id, { resolve: then(resolve), reject: then(reject) })
-    reader.postMessage({ id, job })
+    reader.postMessage({ id, job, away: settings.away })
   })
 }
 
@@ -365,6 +365,14 @@ function act(name, value) {
     settings.picked[chat.id] = { turn: chat.turn, at: Date.now() }
     settings.herbarium = [{ id: chat.id, at: Date.now(), project: chat.project, title: chat.title, worked: chat.worked }, ...settings.herbarium].slice(0, 120)
   }
+  if (name === 'away' && chat) {
+    settings.away[chat.id] = { turn: chat.turn || 0, at: Date.now() }
+    changed()
+  }
+  if (name === 'back' && settings.away[value]) {
+    delete settings.away[value]
+    changed()
+  }
   if (name === 'unpick' && settings.picked[value]) {
     delete settings.picked[value]
     const newest = settings.herbarium.findIndex(f => f.id === value)
@@ -379,6 +387,7 @@ function act(name, value) {
 app.whenReady().then(() => {
   if (!app.requestSingleInstanceLock()) return app.quit()
   load()
+  for (const [id, one] of Object.entries(settings.away)) if (Date.now() - one.at > 15 * 86_400_000) delete settings.away[id]
   // Old picks are of no use after two days.
   for (const [id, pick] of Object.entries(settings.picked)) if (Date.now() - pick.at > 2 * 86_400_000) delete settings.picked[id]
   app.on('second-instance', () => show('bar', 4000))

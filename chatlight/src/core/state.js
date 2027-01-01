@@ -30,6 +30,9 @@ function stateOf(chat, now) {
   return { state: 'working', why: pending.length > 0 ? pending.at(-1).what : 'Thinking' }
 }
 
+/** Put away by hand, for tools that cannot say a chat is over. It comes back with the next request. */
+const isAway = (chat, away = {}) => Boolean(away[chat.id]) && away[chat.id].turn >= (chat.turnStart || 0)
+
 const ORDER = { 'needs-you': 0, stuck: 1, working: 2, done: 3, idle: 4 }
 
 const startOfDay = now => new Date(now).setHours(0, 0, 0, 0)
@@ -85,4 +88,4 @@ function view(chats, limits, now) {
   }
 }
 
-module.exports = { stateOf, view }
+module.exports = { stateOf, view, isAway }

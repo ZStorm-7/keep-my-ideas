@@ -291,3 +291,11 @@ test('chats hang as different plants, and each keeps its own', () => {
   assert.equal(new Set(kinds).size, 9)
   assert.deepEqual(ids.map(id => vine.kindOf(id, ids)), kinds)
 })
+
+test('a chat removed by hand stays away until it is asked something new', () => {
+  const { isAway } = require('../src/core/state')
+  assert.equal(isAway({ id: 'a', turnStart: 5 }, { a: { turn: 5 } }), true)
+  assert.equal(isAway({ id: 'a', turnStart: 9 }, { a: { turn: 5 } }), false)
+  assert.equal(isAway({ id: 'b', turnStart: 5 }, { a: { turn: 5 } }), false)
+  assert.equal(isAway({ id: 'b' }, undefined), false)
+})
