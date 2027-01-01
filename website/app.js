@@ -102,3 +102,24 @@ if ('IntersectionObserver' in window) {
     watch.observe(node)
   })
 }
+
+// ---------- light and dark ----------
+const mode = document.getElementById('mode')
+const system = matchMedia('(prefers-color-scheme: dark)')
+const dark = () => (document.documentElement.dataset.theme || (system.matches ? 'dark' : 'light')) === 'dark'
+function label() {
+  mode.textContent = dark() ? 'Light' : 'Dark'
+  mode.setAttribute('aria-label', `Switch to ${dark() ? 'light' : 'dark'} mode`)
+  mode.removeAttribute('aria-pressed')
+}
+mode.addEventListener('click', () => {
+  document.documentElement.dataset.theme = dark() ? 'light' : 'dark'
+  try {
+    localStorage.setItem('theme', document.documentElement.dataset.theme)
+  } catch {
+    // The choice then lasts until the page is closed.
+  }
+  label()
+})
+system.addEventListener('change', label)
+label()

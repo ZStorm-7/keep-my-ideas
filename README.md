@@ -1,6 +1,6 @@
-# Keep My Ideas
+# Sprigwatch
 
-A garden for your AI chats. Two things that work together:
+A garden for your AI chats. Its **Keep My Ideas** feature keeps your ideas as you wrote them. Two things work together:
 
 - **Chatlight** is a strip at the top of your screen. It shows what your Claude Code, Codex and Gemini CLI chats are doing, in Claude or out of it: who needs you, who is stuck, and how much of your limits is used. [Any other AI tool](chatlight/OTHER-TOOLS.md) can join in.
 - **The panel** sits inside each Claude Code chat and follows only that chat: what you asked, what it is doing now, its plan, the files it changed, what went wrong. It also notices when the agent changes your ideas, and lets you restore yours.

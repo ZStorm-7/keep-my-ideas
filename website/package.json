@@ -1,5 +1,5 @@
 {
-  "name": "keep-my-ideas-website",
+  "name": "sprigwatch-website",
   "version": "1.0.0",
   "private": true,
   "scripts": { "start": "node server.js" },

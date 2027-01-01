@@ -3,10 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Keep My Ideas: watch your AI chats and keep your ideas as you wrote them</title>
+<title>Sprigwatch: watch your AI chats and keep your ideas as you wrote them</title>
 <meta name="description" content="A free, open source strip and panel for Claude Code, Codex and Gemini CLI chats, and a skill that notices when an agent changes your ideas.">
 <meta name="theme-color" content="#f3f5e9">
-<meta property="og:title" content="Keep My Ideas">
+<script src="theme.js"></script>
+<meta property="og:title" content="Sprigwatch">
 <meta property="og:description" content="See every AI chat at a glance, and get your ideas back when an agent changes them.">
 <meta property="og:image" content="img/garden.png">
 <link rel="icon" href="img/icon.png">
@@ -17,7 +18,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <header>
   <div class="wrap bar">
-    <a class="logo" href="#top"><img src="img/icon.png" alt="" width="32" height="32">Keep My Ideas</a>
+    <a class="logo" href="#top"><img src="img/icon.png" alt="" width="32" height="32">Sprigwatch</a>
     <nav aria-label="Sections">
       <a href="#chatlight">Top bar</a>
       <a href="#panel">Panel</a>
@@ -26,6 +27,7 @@
       <a href="#faq">FAQ</a>
       <a href="https://github.com/ZStorm-7/keep-my-ideas">GitHub</a>
     </nav>
+    <button type="button" class="mode" id="mode" aria-pressed="false">Dark</button>
     <a class="btn small" href="#install">Install free</a>
   </div>
 </header>
@@ -101,6 +103,7 @@
 <section id="ideas" class="band">
   <div class="wrap split">
     <div>
+      <p class="badge">Keep My Ideas, the feature</p>
       <h2>Your ideas stay yours</h2>
       <p>Pick the files that matter, such as <code>PLAN.md</code> or <code>ideas.md</code>. After every reply they are checked. If nothing changed, you hear nothing.</p>
       <ol class="steps">
@@ -174,7 +177,7 @@ python3 ~/.keep-my-ideas-app/scripts/kmi.py history</code></pre><button type="bu
       <p class="lead">One prompt for Claude, ChatGPT, Codex, Gemini or any other assistant. It tells you what will change and waits for your OK.</p>
       <p class="actions"><button type="button" class="btn" data-copy="prompt">Copy the prompt</button></p>
     </div>
-    <pre class="prompt" tabindex="0"><code id="prompt">Set up Keep My Ideas for me. It is a free, open source companion for AI chats: https://github.com/ZStorm-7/keep-my-ideas
+    <pre class="prompt" tabindex="0"><code id="prompt">Set up Sprigwatch for me. It is a free, open source companion for AI chats: https://github.com/ZStorm-7/keep-my-ideas
 1. Find out whether I am on a Mac or Windows.
 2. Read its installer (install.sh for Mac, install.ps1 for Windows) and tell me in three short lines what it changes. Wait for my OK.
 3. Then run the one command for my system:
@@ -213,7 +216,7 @@ If you cannot run commands, give me the steps one at a time and wait for me afte
 
 <footer>
   <div class="wrap bar">
-    <p>Keep My Ideas is free and open source. Not made or endorsed by Anthropic, OpenAI or Google.</p>
+    <p>Sprigwatch is free and open source. Not made or endorsed by Anthropic, OpenAI or Google.</p>
     <p><a href="https://github.com/ZStorm-7/keep-my-ideas">Source code</a> <a href="https://github.com/ZStorm-7/keep-my-ideas/issues">Report a problem</a> <a href="https://github.com/ZStorm-7/keep-my-ideas/blob/main/LICENSE">MIT license</a></p>
   </div>
 </footer>

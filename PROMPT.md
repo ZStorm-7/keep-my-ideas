@@ -3,7 +3,7 @@
 Paste this into Claude Code, Codex, Gemini CLI, Cursor, ChatGPT or any other assistant.
 
 ```text
-Set up Keep My Ideas for me. It is a free, open source companion for AI chats: https://github.com/ZStorm-7/keep-my-ideas
+Set up Sprigwatch for me. It is a free, open source companion for AI chats: https://github.com/ZStorm-7/keep-my-ideas
 1. Find out whether I am on a Mac or Windows.
 2. Read its installer (install.sh for Mac, install.ps1 for Windows) and tell me in three short lines what it changes. Wait for my OK.
 3. Then run the one command for my system:
