@@ -296,7 +296,7 @@ class KeepMyIdeas(unittest.TestCase):
             self.run_cli("protect", "old.md")
         self.assertIn("Save it as UTF-8", caught.exception.stderr)
         self.run_cli("protect", "ideas.md")
-        with open(path, "w", encoding="utf-8") as handle:
+        with open(path, "w", encoding="utf-8", newline="") as handle:
             handle.write("- cafe\n")
         self.run_cli("protect", "old.md")
         with open(path, "wb") as handle:

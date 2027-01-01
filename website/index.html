@@ -22,7 +22,8 @@
       <a href="#chatlight">Top bar</a>
       <a href="#panel">Panel</a>
       <a href="#ideas">Your ideas</a>
-      <a href="#works">Works with</a>
+      <a href="#commands">Commands</a>
+      <a href="#faq">FAQ</a>
       <a href="https://github.com/ZStorm-7/keep-my-ideas">GitHub</a>
     </nav>
     <a class="btn small" href="#install">Install free</a>
@@ -31,16 +32,35 @@
 
 <main id="main">
 <section class="hero" id="top">
-  <div class="wrap split">
-    <div>
-      <h1>A garden for your AI chats</h1>
-      <p class="lead">See which chat needs you, which one is stuck and how much of your limit is used. And when an agent rewrites one of your ideas, get your own words back.</p>
-      <p class="actions"><a class="btn" href="#install">Install free</a><a class="btn ghost" href="#ideas">Try the restore demo</a></p>
-      <p class="fact">Open source under the MIT license. Your chat logs stay on your computer.</p>
+  <div class="wrap center">
+    <p class="badge enter">Works with Claude Code, Codex, Gemini CLI and more</p>
+    <h1 class="enter">A garden for your <span>AI chats</span></h1>
+    <p class="lead enter">See which chat needs you, which one is stuck and how much of your limit is used. And when an agent rewrites one of your ideas, get your own words back.</p>
+    <p class="actions enter"><a class="btn" href="#install">Install free</a><button type="button" class="btn ghost" data-copy="prompt">Copy the AI prompt</button></p>
+    <p class="fact enter">Open source under the MIT license. Mac, and Windows in beta.</p>
+
+    <div class="stage enter" id="stage">
+      <div class="notch" aria-hidden="true">
+        <span class="say" id="say">2 chats growing</span><i></i><span class="used">46% used</span>
+        <div class="vines"><svg class="vine v1" viewBox="-14 0 28 52" aria-hidden="true"><path class="stem" pathLength="1" d="M0 0C-6 12 6 24 0 38"/><path class="leaf" d="M0 10q9-6 11 3q-7 4-11-3z"/><path class="leaf" d="M0 20q-9-6-11 3q7 4 11-3z"/><path class="leaf" d="M0 28q9-6 11 3q-7 4-11-3z"/><path class="curl" d="M0 38q7 3 3 8q-4 3-5-1"/></svg><svg class="vine v2" viewBox="-14 0 28 52" aria-hidden="true"><path class="stem" pathLength="1" d="M0 0C-6 12 6 24 0 38"/><path class="leaf" d="M0 10q9-6 11 3q-7 4-11-3z"/><path class="leaf" d="M0 20q-9-6-11 3q7 4 11-3z"/><path class="leaf" d="M0 28q9-6 11 3q-7 4-11-3z"/><circle class="halo" cy="43" r="9"/><path class="bud" d="M0 36c7 3 7 11 0 13c-7-2-7-10 0-13z"/></svg><svg class="vine v3" viewBox="-14 0 28 52" aria-hidden="true"><path class="stem" pathLength="1" d="M0 0C-6 12 6 24 0 38"/><path class="leaf" d="M0 10q9-6 11 3q-7 4-11-3z"/><path class="leaf" d="M0 20q-9-6-11 3q7 4 11-3z"/><path class="leaf" d="M0 28q9-6 11 3q-7 4-11-3z"/><path class="curl" d="M0 38q7 3 3 8q-4 3-5-1"/></svg><svg class="vine v4" viewBox="-14 0 28 52" aria-hidden="true"><path class="stem" pathLength="1" d="M0 0C-6 12 6 24 0 38"/><path class="leaf" d="M0 10q9-6 11 3q-7 4-11-3z"/><path class="leaf" d="M0 20q-9-6-11 3q7 4 11-3z"/><path class="leaf" d="M0 28q9-6 11 3q-7 4-11-3z"/><path class="dry" d="M0 38q-10 2-8 12q9-2 8-12zM0 38q9 4 5 13q-8-4-5-13z"/></svg><svg class="vine v5" viewBox="-14 0 28 52" aria-hidden="true"><path class="stem" pathLength="1" d="M0 0C-6 12 6 24 0 38"/><path class="leaf" d="M0 10q9-6 11 3q-7 4-11-3z"/><path class="leaf" d="M0 20q-9-6-11 3q7 4 11-3z"/><path class="leaf" d="M0 28q9-6 11 3q-7 4-11-3z"/><g class="flower" transform="translate(0 43)"><ellipse cy="-5" rx="3.2" ry="5" transform="rotate(0)"/><ellipse cy="-5" rx="3.2" ry="5" transform="rotate(72)"/><ellipse cy="-5" rx="3.2" ry="5" transform="rotate(144)"/><ellipse cy="-5" rx="3.2" ry="5" transform="rotate(216)"/><ellipse cy="-5" rx="3.2" ry="5" transform="rotate(288)"/><circle r="3"/></g></svg></div>
+      </div>
+      <div class="scene" aria-live="off">
+        <article class="on" data-say="2 chats growing"><h3>Watch every chat</h3><p class="row"><b>shop-app</b><span class="tag working">Running the tests</span></p><p class="row"><b>game</b><span class="tag working">Thinking</span></p><p class="row"><b>notes</b><span class="tag done">Finished replying</span></p></article>
+        <article data-say="shop-app needs you"><h3>Know when one needs you</h3><p class="row"><b>shop-app</b><span class="tag needs">Asked you a question</span></p><p>Press <b>Go to the chat</b> and its window comes forward.</p></article>
+        <article data-say="website is stuck"><h3>Spot the stuck one</h3><p class="row"><b>website</b><span class="tag stuck">3 steps failed in a row</span></p><p>Water it, and a nudge is copied, ready to paste.</p></article>
+        <article data-say="notes finished"><h3>Harvest what finished</h3><p class="row"><b>notes</b><span class="tag done">+75 XP</span></p><div class="meter"><i></i></div><p>Level up from Seed to Old Oak.</p></article>
+      </div>
+      <div class="dots" role="group" aria-label="What the strip shows">
+        <button type="button" aria-pressed="true">Watch</button><button type="button" aria-pressed="false">Needs you</button><button type="button" aria-pressed="false">Stuck</button><button type="button" aria-pressed="false">Done</button><button type="button" id="pause" class="pause" aria-pressed="false">Pause</button>
+      </div>
     </div>
-    <img class="shot" src="img/garden.png" width="1500" height="1357" alt="Chatlight opened: two chats need attention, each shown as a plant with its latest steps">
   </div>
 </section>
+
+<div class="marquee" aria-label="Tools it works with">
+  <ul><li>Claude Code</li><li>Codex</li><li>Gemini CLI</li><li>Cursor</li><li>GitHub Copilot</li><li>OpenCode</li><li>Any tool that writes a small file</li></ul>
+  <ul aria-hidden="true"><li>Claude Code</li><li>Codex</li><li>Gemini CLI</li><li>Cursor</li><li>GitHub Copilot</li><li>OpenCode</li><li>Any tool that writes a small file</li></ul>
+</div>
 
 <section id="chatlight" class="band">
   <div class="wrap split flip">
@@ -54,14 +74,15 @@
         <li><b>Go to seed.</b> At level 100 your garden starts again and earns 10% more for each generation, up to double.</li>
       </ul>
     </div>
-    <img class="shot" src="img/journal.png" width="1500" height="1357" loading="lazy" alt="The Journal: level 23, daily goals and the week's top projects">
+    <div><img class="shot" src="img/garden.png" width="1500" height="1357" loading="lazy" alt="Chatlight opened: two chats need attention"></div>
+    <img class="shot wide" src="img/journal.png" width="1500" height="1357" loading="lazy" alt="The Journal: level 23, daily goals and the week's top projects">
   </div>
 </section>
 
 <section id="panel">
   <div class="wrap">
     <h2>A panel for each chat</h2>
-    <p class="lead">Inside Claude Code, every chat gets its own panel. For other tools, Chatlight docks a side panel at the edge of your screen.</p>
+    <p class="lead">Inside Claude Code, every chat gets its own panel. Codex, Gemini CLI and the rest get Chatlight's side panel at the edge of your screen, with the same Restore mine button.</p>
     <div class="panels">
       <div class="window" tabindex="0" role="region" aria-label="The panel in Claude Code, scrollable"><img src="img/panel.png" width="390" height="1310" loading="lazy" alt="The panel: the current request, plan, changed files, memory and limits"></div>
       <div class="cards">
@@ -72,7 +93,7 @@
         <article><h3>Fits your space</h3><p>Fill the window, sit beside the chat or hide it. A leafy window theme is one press away.</p></article>
         <article><h3>Before and after</h3><p>Turn on screenshots to compare your web page around a UI change.</p></article>
       </div>
-      <div class="window side" tabindex="0" role="region" aria-label="Chatlight's side panel"><img src="img/side.png" width="531" height="1500" loading="lazy" alt="Chatlight's side panel showing a stuck chat and usage limits"></div>
+      <div class="window side" tabindex="0" role="region" aria-label="Chatlight's side panel"><img src="img/side.png" width="531" height="1500" loading="lazy" alt="Chatlight's side panel: a stuck chat, its steps and a changed idea with Restore mine"></div>
     </div>
   </div>
 </section>
@@ -108,12 +129,12 @@
     <h2>Works with the tools you use</h2>
     <div class="scroll" tabindex="0" role="region" aria-label="Support by tool">
     <table>
-      <thead><tr><th scope="col">Tool</th><th scope="col">Shows in Chatlight</th><th scope="col">Ideas checked after replies</th><th scope="col">Panel inside the app</th></tr></thead>
+      <thead><tr><th scope="col">Tool</th><th scope="col">Shows in Chatlight</th><th scope="col">Ideas checked after replies</th><th scope="col">Panel</th></tr></thead>
       <tbody>
-        <tr><th scope="row">Claude Code</th><td>Yes</td><td>Yes, you confirm before a restore</td><td>Yes</td></tr>
-        <tr><th scope="row">Codex</th><td>Yes</td><td>Yes, after setup</td><td>No</td></tr>
-        <tr><th scope="row">Gemini CLI</th><td>Yes</td><td>Yes, after setup</td><td>No</td></tr>
-        <tr><th scope="row">Cursor, Copilot, OpenCode</th><td>With a connector</td><td>On commit or on request</td><td>No</td></tr>
+        <tr><th scope="row">Claude Code</th><td>Yes</td><td>Yes, you confirm before a restore</td><td>Inside the app</td></tr>
+        <tr><th scope="row">Codex</th><td>Yes</td><td>Yes, after setup</td><td>Side panel</td></tr>
+        <tr><th scope="row">Gemini CLI</th><td>Yes</td><td>Yes, after setup</td><td>Side panel</td></tr>
+        <tr><th scope="row">Cursor, Copilot, OpenCode</th><td>With a connector</td><td>On commit or on request</td><td>Side panel</td></tr>
       </tbody>
     </table>
     </div>
@@ -121,19 +142,70 @@
     <div class="cards three">
       <article><h3>Stays on your computer</h3><p>Chatlight reads your chat logs locally and sends nothing anywhere. It hides common kinds of keys and passwords, though not every possible secret.</p></article>
       <article><h3>A safety net, not a lock</h3><p>It catches usual edits and commands. It watches only files you protect. Keep your own backups too.</p></article>
-      <article><h3>Early version</h3><p>Built and tested by one author. Windows is a beta that no person has tested yet. Reports of what breaks are welcome.</p></article>
+      <article><h3>Early version</h3><p>Built and tested by one author. Windows is a beta: its tests run on every change, but no person has tried it yet. Reports of what breaks are welcome.</p></article>
     </div>
   </div>
 </section>
 
-<section id="install" class="band">
+<section id="commands">
+  <div class="wrap">
+    <h2>Every command, sorted</h2>
+    <div class="tabs" role="tablist" aria-label="Command groups"><button type="button" role="tab" id="tab-start" aria-controls="pane-start" aria-selected="true">Start</button><button type="button" role="tab" id="tab-claude" aria-controls="pane-claude" aria-selected="false">Claude Code</button><button type="button" role="tab" id="tab-other" aria-controls="pane-other" aria-selected="false">Codex, Gemini and others</button><button type="button" role="tab" id="tab-mine" aria-controls="pane-mine" aria-selected="false">Your ideas</button><button type="button" role="tab" id="tab-remove" aria-controls="pane-remove" aria-selected="false">Remove</button></div>
+    <div class="pane on" role="tabpanel" id="pane-start" aria-labelledby="tab-start"><div class="cmd"><h3>Mac: install or update everything</h3><pre><code id="mac">curl -fsSL https://raw.githubusercontent.com/ZStorm-7/keep-my-ideas/main/install.sh | sh</code></pre><button type="button" class="btn small" data-copy="mac">Copy</button></div><div class="cmd"><h3>Windows (beta), in PowerShell</h3><pre><code id="win">irm https://raw.githubusercontent.com/ZStorm-7/keep-my-ideas/main/install.ps1 | iex</code></pre><button type="button" class="btn small" data-copy="win">Copy</button></div></div><div class="pane" role="tabpanel" id="pane-claude" aria-labelledby="tab-claude"><div class="cmd"><h3>Add only the panel</h3><pre><code id="plug">claude plugin marketplace add ZStorm-7/keep-my-ideas
+claude plugin install keep-my-ideas@keep-my-ideas</code></pre><button type="button" class="btn small" data-copy="plug">Copy</button></div><div class="cmd"><h3>Type these in a chat</h3><pre><code id="slash">/ideas-panel          open the panel
+/ideas-panel full     fill the window
+/ideas-panel hide     put it away
+/ideas-panel leaves   leafy window on or off
+/ideas-shot index.html  before and after pictures</code></pre><button type="button" class="btn small" data-copy="slash">Copy</button></div></div><div class="pane" role="tabpanel" id="pane-other" aria-labelledby="tab-other"><div class="cmd"><h3>In your project, check ideas after replies</h3><pre><code id="setup">python3 ~/.keep-my-ideas-app/scripts/kmi.py setup codex
+python3 ~/.keep-my-ideas-app/scripts/kmi.py setup gemini</code></pre><button type="button" class="btn small" data-copy="setup">Copy</button></div><div class="cmd"><h3>Report other tools to Chatlight</h3><pre><code id="connect">python3 ~/.keep-my-ideas-app/scripts/chatlight.py --setup cursor
+python3 ~/.keep-my-ideas-app/scripts/chatlight.py --setup copilot
+python3 ~/.keep-my-ideas-app/scripts/chatlight.py --setup opencode</code></pre><button type="button" class="btn small" data-copy="connect">Copy</button></div></div><div class="pane" role="tabpanel" id="pane-mine" aria-labelledby="tab-mine"><div class="cmd"><h3>In your project folder</h3><pre><code id="kmi">python3 ~/.keep-my-ideas-app/scripts/kmi.py protect ideas.md
+python3 ~/.keep-my-ideas-app/scripts/kmi.py status
+python3 ~/.keep-my-ideas-app/scripts/kmi.py restore all
+python3 ~/.keep-my-ideas-app/scripts/kmi.py keep all
+python3 ~/.keep-my-ideas-app/scripts/kmi.py history</code></pre><button type="button" class="btn small" data-copy="kmi">Copy</button></div></div><div class="pane" role="tabpanel" id="pane-remove" aria-labelledby="tab-remove"><div class="cmd"><h3>Remove the Claude panel</h3><pre><code id="gone">claude plugin uninstall keep-my-ideas@keep-my-ideas</code></pre><button type="button" class="btn small" data-copy="gone">Copy</button></div><p class="note">To remove Chatlight, quit it from its menu bar icon, then delete the app.</p></div>
+  </div>
+</section>
+
+<section id="ai" class="band">
+  <div class="wrap split">
+    <div>
+      <h2>Or let your AI set it up</h2>
+      <p class="lead">One prompt for Claude, ChatGPT, Codex, Gemini or any other assistant. It tells you what will change and waits for your OK.</p>
+      <p class="actions"><button type="button" class="btn" data-copy="prompt">Copy the prompt</button></p>
+    </div>
+    <pre class="prompt" tabindex="0"><code id="prompt">Set up Keep My Ideas for me. It is a free, open source companion for AI chats: https://github.com/ZStorm-7/keep-my-ideas
+1. Find out whether I am on a Mac or Windows.
+2. Read its installer (install.sh for Mac, install.ps1 for Windows) and tell me in three short lines what it changes. Wait for my OK.
+3. Then run the one command for my system:
+   Mac: curl -fsSL https://raw.githubusercontent.com/ZStorm-7/keep-my-ideas/main/install.sh | sh
+   Windows PowerShell: irm https://raw.githubusercontent.com/ZStorm-7/keep-my-ideas/main/install.ps1 | iex
+4. Ask which file holds my ideas, and set up protection for it for the AI tool I use, following the README.
+If you cannot run commands, give me the steps one at a time and wait for me after each.</code></pre>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap narrow">
+    <h2>Questions</h2>
+    <details><summary>Is the panel available in Codex and other AI tools?</summary><p>Yes, as Chatlight's side panel. Only Claude Code lets a panel live inside its own window, so for other tools it docks at the edge of your screen. It shows the chat's state, steps, files and usage, and your protected ideas with Restore mine and Keep new. It needs Python 3 for the ideas.</p></details><details><summary>Does it work with ChatGPT or Claude in a web browser?</summary><p>Not for watching chats. Chatlight reads the logs that coding tools keep on your computer, and web chats keep theirs online. The prompt above still helps a web chat walk you through setup.</p></details><details><summary>Does it work on Windows?</summary><p>Chatlight and the idea checker run on Windows, as a beta. Their tests run on Windows on every change, but no person has tried it on a Windows computer yet. Jumping to a terminal window is not available there.</p></details><details><summary>Where do my chats go?</summary><p>Nowhere. Everything is read on your computer.</p></details><details><summary>Is it free?</summary><p>Yes. It is open source under the MIT license.</p></details>
+  </div>
+</section>
+
+<section id="next" class="band">
+  <div class="wrap">
+    <h2>Growing next</h2>
+    <p class="lead">Ideas that are not built yet.</p>
+    <div class="cards three"><article><h3>Rank rewards</h3><p>New plant types and flower colours at each rank.</p></article><article><h3>Golden flower</h3><p>A rare bloom worth triple XP.</p></article><article><h3>Beat last week</h3><p>Race your own score from the week before.</p></article><article><h3>Fewer warnings</h3><p>A signed app and a listing in Anthropic's plugin directory.</p></article><article><h3>Web chats</h3><p>A browser add-on, so ChatGPT and claude.ai chats can join the garden.</p></article><article><h3>Your language</h3><p>The strip and panel in more languages.</p></article></div>
+  </div>
+</section>
+
+<section id="install">
   <div class="wrap">
     <h2>Install in one command</h2>
-    <p class="lead">You get Chatlight, and the panel if Claude Code is installed. Run it again to update.</p>
-    <div class="cmd"><h3>Mac, in Terminal</h3><pre><code id="mac">curl -fsSL https://raw.githubusercontent.com/ZStorm-7/keep-my-ideas/main/install.sh | sh</code></pre><button type="button" class="btn small" data-copy="mac">Copy command</button></div>
-    <div class="cmd"><h3>Windows (beta), in PowerShell</h3><pre><code id="win">irm https://raw.githubusercontent.com/ZStorm-7/keep-my-ideas/main/install.ps1 | iex</code></pre><button type="button" class="btn small" data-copy="win">Copy command</button></div>
-    <div class="cmd"><h3>Only the panel, in Claude Code</h3><pre><code id="plug">claude plugin marketplace add ZStorm-7/keep-my-ideas
-claude plugin install keep-my-ideas@keep-my-ideas</code></pre><button type="button" class="btn small" data-copy="plug">Copy commands</button></div>
+    <p class="lead">You get Chatlight, the panel if Claude Code is installed, and a connection to Cursor, Copilot or OpenCode if you have them. Run it again to update.</p>
+    <div class="cmd"><h3>Mac, in Terminal</h3><pre><code id="mac2">curl -fsSL https://raw.githubusercontent.com/ZStorm-7/keep-my-ideas/main/install.sh | sh</code></pre><button type="button" class="btn small" data-copy="mac2">Copy</button></div>
+    <div class="cmd"><h3>Windows (beta), in PowerShell</h3><pre><code id="win2">irm https://raw.githubusercontent.com/ZStorm-7/keep-my-ideas/main/install.ps1 | iex</code></pre><button type="button" class="btn small" data-copy="win2">Copy</button></div>
     <p class="note">Rather not use a terminal? <a href="https://github.com/ZStorm-7/keep-my-ideas/releases/latest">Download Chatlight</a>. The app is not signed by Apple or Microsoft, so your computer warns you the first time. On a Mac, try to open it, then choose Open Anyway in System Settings, Privacy &amp; Security. On Windows, choose More info, then Run anyway. The first time it opens, Chatlight adds the Claude panel and tells you.</p>
   </div>
 </section>

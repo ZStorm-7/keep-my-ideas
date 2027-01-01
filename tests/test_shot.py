@@ -31,6 +31,7 @@ class ShotTest(unittest.TestCase):
                              capture_output=True, text=True, env={**os.environ, "KMI_BROWSER": str(self.browser)})
         return ran.returncode, json.loads(ran.stdout) if ran.returncode == 0 else ran.stderr
 
+    @unittest.skipIf(sys.platform == "win32", "the stand-in browser is a script, which Windows cannot run")
     def test_before_and_after(self):
         before = self.run_shot("take", "index.html", "before")[1]["path"]
         self.page.write_text("two")
