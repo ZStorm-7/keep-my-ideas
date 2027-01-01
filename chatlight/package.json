@@ -1,7 +1,7 @@
 {
   "name": "chatlight",
   "productName": "Chatlight",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "A strip at the top of your screen showing what your coding chats are doing",
   "main": "src/main.js",
   "license": "MIT",
@@ -43,7 +43,7 @@
       "extendInfo": {
         "LSUIElement": true,
         "NSAppSleepDisabled": true,
-        "NSAppleEventsUsageDescription": "Chatlight selects the terminal tab a chat is running in when you ask to go to it."
+        "NSAppleEventsUsageDescription": "Chatlight selects the terminal tab a chat is running in, and closes Claude’s empty side column when you turn that on."
       },
       "identity": "-",
       "hardenedRuntime": false,

@@ -1,5 +1,5 @@
 'use strict'
-const { app, BrowserWindow, Tray, Menu, Notification, clipboard, globalShortcut, ipcMain, nativeImage, powerMonitor, screen, shell } = require('electron')
+const { app, BrowserWindow, Tray, Menu, Notification, clipboard, globalShortcut, ipcMain, nativeImage, powerMonitor, screen, shell, systemPreferences } = require('electron')
 const { Worker } = require('node:worker_threads')
 const fs = require('node:fs')
 const path = require('node:path')
@@ -14,6 +14,7 @@ const { jump } = require('./core/jump')
 const { report, dayOf } = require('./core/week')
 const autohide = require('./core/autohide')
 const dock = require('./core/dock')
+const column = require('./core/column')
 
 const DEMO = process.argv.includes('--demo')
 const BAR = { width: 660, height: 74 } // the vines, below the menu bar band the strip covers
@@ -24,7 +25,7 @@ const THEMES = ['light', 'dark', 'system']
 let win, tray, last
 let side // the panel docked at the edge, when it is wanted
 const feed = [] // what changed since the strip started, newest first
-const defaults = { notify: true, sound: true, sfx: true, privacy: false, pinned: [], muted: [], snoozeUntil: 0, autoStart: false, autoHide: true, peek: false, bud: true, weekNote: 0, theme: 'light', look: 0, picked: {}, herbarium: [], away: {}, dock: false, dockFolded: false, dockWide: false }
+const defaults = { notify: true, sound: true, sfx: true, privacy: false, pinned: [], muted: [], snoozeUntil: 0, autoStart: false, autoHide: true, peek: false, bud: true, weekNote: 0, theme: 'light', look: 0, picked: {}, herbarium: [], away: {}, dock: false, dockFolded: false, dockWide: false, closeColumn: false }
 let settings = { ...defaults }
 let firstStart = false
 
@@ -116,6 +117,22 @@ function watch() {
     } catch {
       // Without a watcher the regular look still runs.
     }
+  }
+}
+
+/** The panel in Claude asks here for its empty column to be closed. */
+let asking
+function watchAsks() {
+  if (asking || DEMO || process.platform !== 'darwin' || !settings.closeColumn) return
+  try {
+    fs.mkdirSync(column.folder(), { recursive: true })
+    asking = fs.watch(column.folder(), () => {
+      // A moment for the app to take the panel away first.
+      if (column.take(column.folder(), Date.now()) && settings.closeColumn) setTimeout(column.press, 500)
+    })
+    asking.on('error', () => (asking = null))
+  } catch {
+    // Without it, the person closes the column themselves.
   }
 }
 
@@ -327,6 +344,7 @@ function menu() {
     toggle('Tuck away when the cursor leaves', 'autoHide'),
     toggle('Show a plant under the notch', 'bud'),
     toggle('Side panel', 'dock'),
+    ...(process.platform === 'darwin' ? [toggle('Close Claude’s empty column after Hide', 'closeColumn')] : []),
     toggle('Peek when a chat needs me', 'peek'),
     { type: 'separator' },
     toggle('Notifications', 'notify'),
@@ -380,11 +398,16 @@ function act(name, value) {
     send('state', { ...last, settings, keepOpen })
     return setMode(settings.autoHide ? 'tucked' : 'bar')
   }
-  if (name === 'toggle' && ['notify', 'sound', 'sfx', 'privacy', 'autoStart', 'autoHide', 'peek', 'bud', 'dock', 'dockFolded', 'dockWide'].includes(value)) {
+  if (name === 'toggle' && ['notify', 'sound', 'sfx', 'privacy', 'autoStart', 'autoHide', 'peek', 'bud', 'dock', 'dockFolded', 'dockWide', 'closeColumn'].includes(value)) {
     settings[value] = !settings[value]
     if (value === 'autoStart') app.setLoginItemSettings({ openAtLogin: settings.autoStart })
     if (value === 'dock') settings.dockFolded = false
     if (value.startsWith('dock')) docked()
+    // Pressing a key in another app needs the person's permission, asked for the moment they turn this on.
+    if (value === 'closeColumn' && settings.closeColumn) {
+      systemPreferences.isTrustedAccessibilityClient(true)
+      watchAsks()
+    }
   }
   // A second press ends the quiet hour early.
   if (name === 'snooze') settings.snoozeUntil = settings.snoozeUntil > Date.now() ? 0 : Date.now() + 3_600_000
@@ -478,6 +501,7 @@ app.whenReady().then(() => {
     tick()
   })
   docked()
+  watchAsks()
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'ui', process.platform === 'darwin' ? 'trayTemplate.png' : 'tray.png')))
   menu()
   globalShortcut.register('CommandOrControl+Shift+Space', () => {

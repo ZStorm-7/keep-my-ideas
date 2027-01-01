@@ -344,3 +344,15 @@ test('the OpenCode connector writes a chat Chatlight can read', async () => {
   send('session.deleted')
   assert.equal(others.scan(dir, Date.now()).length, 0)
 })
+
+test('a request to close the column counts once, only while it is fresh, and presses only into Claude', () => {
+  const column = require('../src/core/column')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ask-'))
+  assert.equal(column.take(dir, Date.now()), false)
+  fs.writeFileSync(path.join(dir, 'close-column'), '1')
+  assert.deepEqual([column.take(dir, Date.now()), column.take(dir, Date.now())], [true, false])
+  fs.writeFileSync(path.join(dir, 'close-column'), '1')
+  assert.equal(column.take(dir, Date.now() + column.FRESH_MS + 1000), false)
+  assert.equal(fs.existsSync(path.join(dir, 'close-column')), false)
+  assert.match(column.SCRIPT.join(' '), /frontmost is true is "Claude" then keystroke "\\\\" using command down/)
+})

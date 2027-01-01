@@ -624,7 +624,14 @@ export const register: Register = on => {
       clear: () => change($, now => ({ ...now, problems: [] })),
       refresh: () => refreshIdeas($),
       seat: to => seat($, to),
-      hide: () => hide($),
+      hide: async () => {
+        await hide($)
+        // The app keeps its side column open after a plugin closes a panel. Chatlight, if the person turned that on,
+        // closes it: this only leaves the request.
+        if ((e.props as { placement?: string }).placement === 'full') return
+        const home = await $.env.get('HOME').catch(() => undefined)
+        if (home) await $.fs.write(`${home}/.chatlight/ask/close-column`, String(await $.clock.now())).catch(() => {})
+      },
       grow: async wanted => {
         await $.store.set('garden', wanted)
         await grow($, wanted)
