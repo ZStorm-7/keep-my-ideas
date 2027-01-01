@@ -1,0 +1,68 @@
+/* Small motions, on top of the shape in ui.css and the look in look.css.
+   Only transforms and opacity move, and anything that never ends is small, slow, or stops when it is out of sight. */
+@media (prefers-reduced-motion: no-preference) {
+  /* The vines drop in one after another each time the bar comes down, and lean away from a passing cursor. */
+  .dropping .plant { animation: dropin .8s var(--spring) backwards; } .dropping .plant:nth-child(2) { animation-delay: .04s; } .dropping .plant:nth-child(3) { animation-delay: .08s; } .dropping .plant:nth-child(4) { animation-delay: .12s; } .dropping .plant:nth-child(5) { animation-delay: .16s; } .dropping .plant:nth-child(6) { animation-delay: .2s; } .dropping .plant:nth-child(n+7) { animation-delay: .24s; }
+  .dropping #branch path { stroke-dasharray: 1; animation: draw .7s ease-out both; }
+  .plant { rotate: calc(var(--lean, 0) * 1deg); transform-origin: 50% 0; transition: rotate .5s var(--soft); }
+  #say:hover .pulse, #aside:hover #sundial { scale: 1.2; } .pulse, #sundial { transition: scale .35s var(--spring), background .3s; }
+
+  /* The scene: marching trail, turning rays, cloth in the wind. */
+  .busy .trail { animation: march 1.6s linear infinite; } #rays { animation: turn 90s linear infinite; }
+  .flag .cloth { animation: flutterflag 2.8s ease-in-out infinite; } .flag:nth-child(2n) .cloth { animation-delay: -1.2s; } .flag:nth-child(3n) .cloth { animation-delay: -2s; }
+  .flag .pole, .flag .cloth, .flag text { transition: translate .4s var(--spring); } .flag:hover .pole, .flag:hover .cloth, .flag:hover text { translate: 0 -5px; }
+  .opening .flag .cloth { animation: hoist .7s var(--spring) .25s backwards, flutterflag 2.8s ease-in-out 1s infinite; }
+  .scene:hover .cloud { opacity: .8; } .cloud { transition: opacity .5s; }
+
+  /* Controls answer a press at once and settle softly. */
+  #tabs [aria-selected="true"] .icon { animation: hop .5s var(--spring); } #find:focus-within input::placeholder { opacity: .55; translate: 4px 0; } #find { transition: box-shadow .2s, opacity .2s, scale .35s var(--spring); } #find:focus-within { scale: 1.015; }
+  .round:hover .icon { animation: nod .5s var(--ease); } .action .icon { transition: translate .3s var(--spring); } .action:hover .icon { translate: 2px -1px; }
+
+  /* A hand-drawn line under each heading, drawn as it comes into view. */
+  .group > .heading, .tile > .heading { position: relative; } .group > .heading > span:first-child, .tile > .heading > span:first-child { position: relative; }
+  .group > .heading > span:first-child::after, .tile > .heading > span:first-child::after { content: ''; position: absolute; left: 0; right: 0; bottom: -4px; height: 3px; border-radius: 3px; background: var(--heart); transform: rotate(-.5deg) scaleX(1); transform-origin: 0 50%; animation: underline linear both; animation-timeline: view(); animation-range: entry 40% cover 24%; }
+
+  /* Cards tilt a little, and the leaves along their steps ripple. */
+  .chat:hover { transform: translateY(-3px) rotate(-.25deg); } .cell:nth-child(even) .chat:hover { transform: translateY(-3px) rotate(.25deg); } .chat:active { transform: scale(.985); transition-duration: .1s; }
+  .chat:hover .steps .leaf { animation: ripple-leaf .55s var(--ease); } .steps .leaf:nth-child(2n) { animation-delay: .04s !important; } .steps .leaf:nth-child(3n) { animation-delay: .09s !important; } .steps .leaf:nth-child(5n) { animation-delay: .14s !important; } .steps .leaf:nth-child(7n) { animation-delay: .2s !important; }
+  .pot { transition: transform .4s var(--spring); } .chat:hover .pot { transform: rotate(-5deg) scale(1.07); } .chip { transition: translate .3s var(--spring); } .chat:hover .chip { translate: -2px 0; }
+  .chat.stuck .glyph { transform-origin: 50% 0; animation: droop 4.5s ease-in-out infinite; } .warning .icon { animation: knock 5s ease-in-out infinite; transform-origin: 50% 90%; }
+  .arrive { animation: arrive .9s var(--spring); }
+
+  /* Sunlight: everything grows when its page is turned to. */
+  .turned-to .row i { animation: growbar .9s var(--soft) backwards; } .turned-to .row:nth-child(2) i { animation-delay: .07s; } .turned-to .row:nth-child(3) i { animation-delay: .14s; } .turned-to .row:nth-child(n+4) i { animation-delay: .2s; }
+  .turned-to .tuft .blade { animation: sproutup .7s var(--spring) backwards; animation-delay: calc(var(--i) * 22ms); } .turned-to .arc .fill { animation: fillarc 1.1s var(--soft) backwards; } .turned-to .orb > g { animation: none; } .turned-to .orb { animation: rollin 1.1s var(--soft) backwards; }
+  .arc:hover .orb .petal { scale: 1.16; } .orb .petal { transition: scale .35s var(--spring); } .tuft.current .blade.mid { animation: breathe-up 3s ease-in-out infinite; transform-origin: 50% 100%; }
+
+  /* Journal. */
+  .turned-to .bed .grown { animation: sproutup .8s var(--spring) backwards; } .turned-to .bed li:nth-child(2) .grown { animation-delay: .05s; } .turned-to .bed li:nth-child(3) .grown { animation-delay: .1s; } .turned-to .bed li:nth-child(4) .grown { animation-delay: .15s; } .turned-to .bed li:nth-child(5) .grown { animation-delay: .2s; } .turned-to .bed li:nth-child(6) .grown { animation-delay: .25s; } .turned-to .bed li:nth-child(7) .grown { animation-delay: .3s; }
+  .turned-to .album li { animation: lay .6s var(--spring) backwards; } .turned-to .album li:nth-child(2) { animation-delay: .06s; } .turned-to .album li:nth-child(3) { animation-delay: .12s; } .turned-to .album li:nth-child(n+4) { animation-delay: .18s; }
+  .diary i { animation: leafin linear both; animation-timeline: view(); animation-range: entry 20% cover 30%; }
+
+  /* Wild flowers come up as you reach them, and bend when brushed. */
+  .wildflowers .wave { transform-box: fill-box; transform-origin: 50% 100%; transition: transform .6s var(--spring); } .wildflowers .wave:hover { transform: rotate(9deg) scale(1.1); } .wildflowers .wave:hover + .grass + .wave { transform: rotate(4deg); }
+  .wildflowers { animation: comeup linear both; animation-timeline: view(); animation-range: entry 0% entry 100%; transform-origin: 50% 100%; }
+  #toast.on span { animation: say .5s var(--soft); } #ladybird { scale: 1; } .walking#ladybird { scale: 1.12; }
+}
+i.seed { position: absolute; left: 50%; top: 50%; width: 9px; height: 6px; margin: -3px 0 0 -4px; border-radius: 0 100% 0 100%; background: var(--leaf); box-shadow: inset 0 0 0 1px var(--pen); pointer-events: none; z-index: 5; }
+
+@keyframes dropin { from { transform: translateY(-46px) scaleY(.5); opacity: 0; } }
+@keyframes march { to { stroke-dashoffset: -9.1; } }
+@keyframes turn { to { transform: rotate(360deg); } }
+@keyframes flutterflag { 50% { transform: skewY(-6deg) scaleX(.95); } }
+@keyframes hoist { from { transform: translateY(20px) scaleX(.1); } }
+@keyframes hop { 40% { transform: translateY(-4px) rotate(-10deg) scale(1.1); } }
+@keyframes underline { from { transform: rotate(-.5deg) scaleX(0); } }
+@keyframes ripple-leaf { 45% { transform: scale(1.25) rotate(-12deg); } }
+@keyframes droop { 50% { transform: rotate(7deg) scaleY(.96); } }
+@keyframes knock { 0%, 88%, 100% { transform: none; } 91% { transform: rotate(-9deg); } 94% { transform: rotate(8deg); } 97% { transform: rotate(-4deg); } }
+@keyframes arrive { 30% { transform: scale(1.03) rotate(.5deg); } }
+@keyframes growbar { from { clip-path: inset(0 100% 0 0); } }
+@keyframes sproutup { from { transform: scaleY(0); } }
+@keyframes fillarc { from { stroke-dasharray: 0 100; } }
+@keyframes rollin { from { transform: rotate(0deg); } }
+@keyframes breathe-up { 50% { transform: scaleY(1.05) rotate(1.5deg); } }
+@keyframes lay { from { opacity: 0; transform: translateY(-16px) rotate(9deg) scale(1.1); } }
+@keyframes leafin { from { scale: 0; rotate: -120deg; } }
+@keyframes comeup { from { transform: scaleY(.1); opacity: 0; } }
+@keyframes say { from { opacity: 0; transform: translateX(-8px); } }

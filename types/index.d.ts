@@ -113,6 +113,10 @@ export type Board = {
   contextWindow: number
   /** The person closed the panel in this chat, so it stays closed until they ask. */
   hidden: boolean
+  /** Whether the panel is on the screen, as far as is known. */
+  placed: boolean
+  /** Whether the garden scene stands behind the whole window. */
+  garden: boolean
   /** Whether this version of Claude Code takes a picture inside a button. */
   pictureButtons: boolean
 }

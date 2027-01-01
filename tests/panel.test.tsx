@@ -405,7 +405,7 @@ test('the panel tells this chat’s own story, request by request', async ($, on
   await $.turn.start({ turnId: 't' } as never)
   await $.tool.call({ tool: 'Edit', file_path: '/work/header.css', old_string: 'a', new_string: 'b' } as never)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  expect(await text(ui)).toMatch(/^(Working|Your ideas changed)/)
+  expect((await text(ui)).trim()).toMatch(/^(Working|Your ideas changed)/)
   expect(await text(ui)).toMatch(/Right now/)
   await $.turn.complete(turn({ turnId: 't' }) as never)
   await $.prompt.submit({ text: 'Now run the tests' } as never)
@@ -465,6 +465,23 @@ test('full screen, small and off the screen, chosen in the panel', async ($, on)
   expect(state.closed).toBe(before + 1)
   await $.session.attach({ surface: 'desktop', clientId: 'a' } as never).catch(() => {})
   expect(state.opened).toBe(opens)
+  // and one press on the flag above the message box brings it back
+  const band = await $.ui.mount({ plugin: 'keep-my-ideas', component: 'AbovePrompt', requestId: 'band', surface: 'desktop', props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 8, bodyColumns: 80, scroll: { offset: 0, bodyRows: 8 }, view: {} } } as never)
+  await band.press({ key: 'open-panel' })
+  expect(state.opened).toBe(opens + 1)
+  expect(await band.find({ type: 'Button' })).toBe(undefined)
+})
+
+test('the panel beside the chat has a shape of its own, and the leafy window is the garden’s alone', async $ => {
+  for (const wanted of [300, 2600, 90_000]) {
+    const one = sheet.hedge('left', wanted)
+    expect(one.height).toBeGreaterThan(Math.min(wanted, sheet.LONG) - 1)
+    expect(one.height < 4097 && one.source.length < 131_072).toBe(true)
+  }
+  const scene = { component: 'Backdrop', requestId: 'backdrop', surface: 'desktop' }
+  const props = { scene: 'garden', glass: { blur: 3, opacity: 0.84 } }
+  const ours = await $.ui.mount({ plugin: 'keep-my-ideas', ...scene, props: { ...props, plugin: 'keep-my-ideas' } } as never)
+  expect(await ours.find({ type: 'Svg' })).not.toBe(undefined)
 })
 
 test('pictures stay small enough to send, and words the fonts lack still show', () => {
@@ -473,6 +490,8 @@ test('pictures stay small enough to send, and words the fonts lack still show', 
   for (const picture of [sheet.hero(1100, { title: long, first: long, about: long, mood: 'working', word: 'Working', flags: many }), sheet.asks(640, many, '14 requests'), sheet.now(300, { busy: true, step: long, marks: '+x-'.repeat(8), note: long, kinds: [['Looked at', 9]] })]) {
     expect(picture.source.length < 131_072).toBe(true)
     expect(picture.source).not.toMatch(/NaN|undefined/)
+    // every group that is opened is closed, or the whole picture is lost
+    expect(picture.source.split('<g').length).toBe(picture.source.split('</g>').length)
   }
   expect(sheet.asks(400, many.slice(0, 1), '').source).toMatch(/日本語/)
   expect(wrap('sans', 14, long, 200, 2).length).toBe(2)

@@ -1,7 +1,7 @@
 {
   "name": "chatlight",
   "productName": "Chatlight",
-  "version": "0.13.1",
+  "version": "0.14.0",
   "description": "A strip at the top of your screen showing what your coding chats are doing",
   "main": "src/main.js",
   "license": "MIT",
@@ -14,8 +14,6 @@
     "app": "electron-builder --mac dir"
   },
   "devDependencies": {
-    "@fontsource-variable/geist": "^6.0.2",
-    "@fontsource-variable/geist-mono": "^6.0.2",
     "electron": "^45.8.3",
     "electron-builder": "^26.0.0"
   },

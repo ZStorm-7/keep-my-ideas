@@ -1,0 +1,92 @@
+/* The look, shared with the panel inside a chat: solid pastel blocks and cream cards, a serif for headings,
+   hand-drawn words, and plants drawn with a pen. Light is the panel's own; dark is the same garden after sunset. */
+@font-face { font-family: 'Young Serif'; src: url(fonts/young-serif-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Shantell Sans'; src: url(fonts/shantell-sans-latin-wght-normal.woff2) format('woff2'); font-weight: 300 800; }
+:root { --serif: 'Young Serif', Georgia, serif; }
+:root, :root[data-theme="light"] { color-scheme: light; --bg: #f3f5e9; --bg2: #ecf0de; --card: #fffef8; --card2: #e2e6d3; --line: #d9dec9; --text: #22301f; --dim: #4f5c49; --faint: #5f6c58;
+  --green: #35602f; --on-green: #fffdf0; --chosen: #fffef8; --pen: #264a22;
+  --butter: #f6e6b0; --pink: #f2d2c8; --mint: #cfe0bd; --blue: #cddfe2; --peach: #f4d9b8; --stone: #e2e6d3; --tile: #fffef8a8;
+  --needs: #8a5a06; --stuck: #96381a; --working: #35602f; --done: #2f5f72; --idle: #5f6c58;
+  --stem: #264a22; --leaf: #a5cb86; --dry: #e07b45; --bloom: #fffef8; --heart: #eebc52; --glass: #35602f14; --shadow: #22301f33; --over: #35602f; --under: #e2e6d3;
+  --hill1: #b9c997; --hill2: #a3b67f; --hill3: #8aa369; --trail: #fffef8; --ray: #e3cb74; }
+:root[data-sky="noon"] { --sky-a: #bfd6d2; --sky-b: #f3e9bd; --sun: #f7e08f; --ink: #22301f; }
+:root[data-sky="gold"] { --sky-a: #d3dcc0; --sky-b: #f6dfa4; --sun: #f5c65a; --ink: #22301f; }
+:root[data-sky="dusk"] { --sky-a: #c9c8cf; --sky-b: #f4c9a8; --sun: #ee9a5d; --ink: #2f241d; }
+:root[data-sky="night"] { --sky-a: #a9b9c8; --sky-b: #d6dbd4; --sun: #f4f2e0; --ink: #1f2b33; }
+:root[data-theme="dark"] { color-scheme: dark; --bg: #18241b; --bg2: #1d2a20; --card: #25342a; --card2: #2f4034; --line: #3b4f3f; --text: #f7f4e2; --dim: #c0cab1; --faint: #a3af96;
+  --green: #a9cf86; --on-green: #17230f; --chosen: #46604a; --pen: #e4ebcd;
+  --butter: #4f4526; --pink: #56342b; --mint: #34513a; --blue: #2d4650; --peach: #55412a; --stone: #2c3c31; --tile: #ffffff12;
+  --needs: #f6d77c; --stuck: #ffab8e; --working: #b6db93; --done: #a9d3e0; --idle: #a3af96;
+  --stem: #e4ebcd; --leaf: #6b9a5f; --dry: #c9683a; --bloom: #f7f2dc; --heart: #eebc52; --glass: #ffffff12; --shadow: #00000080; --over: #a9cf86; --under: #ffffff1f;
+  --hill1: #3c5640; --hill2: #314a36; --hill3: #273d2c; --trail: #f7f2dc; --ray: #d9b95f; }
+:root[data-theme="dark"][data-sky="noon"] { --sky-a: #35565a; --sky-b: #6f7f56; --sun: #f7e08f; --ink: #fbf7e6; }
+:root[data-theme="dark"][data-sky="gold"] { --sky-a: #33494a; --sky-b: #86703f; --sun: #f5c65a; --ink: #fbf7e6; }
+:root[data-theme="dark"][data-sky="dusk"] { --sky-a: #2c3546; --sky-b: #855044; --sun: #ee9a5d; --ink: #fbf7e6; }
+:root[data-theme="dark"][data-sky="night"] { --sky-a: #16202e; --sky-b: #2f3f47; --sun: #dfe6ee; --ink: #fbf7e6; }
+@media (prefers-color-scheme: dark) {
+:root[data-theme="system"] { color-scheme: dark; --bg: #18241b; --bg2: #1d2a20; --card: #25342a; --card2: #2f4034; --line: #3b4f3f; --text: #f7f4e2; --dim: #c0cab1; --faint: #a3af96;
+  --green: #a9cf86; --on-green: #17230f; --chosen: #46604a; --pen: #e4ebcd;
+  --butter: #4f4526; --pink: #56342b; --mint: #34513a; --blue: #2d4650; --peach: #55412a; --stone: #2c3c31; --tile: #ffffff12;
+  --needs: #f6d77c; --stuck: #ffab8e; --working: #b6db93; --done: #a9d3e0; --idle: #a3af96;
+  --stem: #e4ebcd; --leaf: #6b9a5f; --dry: #c9683a; --bloom: #f7f2dc; --heart: #eebc52; --glass: #ffffff12; --shadow: #00000080; --over: #a9cf86; --under: #ffffff1f;
+  --hill1: #3c5640; --hill2: #314a36; --hill3: #273d2c; --trail: #f7f2dc; --ray: #d9b95f; }
+:root[data-theme="system"][data-sky="noon"] { --sky-a: #35565a; --sky-b: #6f7f56; --sun: #f7e08f; --ink: #fbf7e6; }
+:root[data-theme="system"][data-sky="gold"] { --sky-a: #33494a; --sky-b: #86703f; --sun: #f5c65a; --ink: #fbf7e6; }
+:root[data-theme="system"][data-sky="dusk"] { --sky-a: #2c3546; --sky-b: #855044; --sun: #ee9a5d; --ink: #fbf7e6; }
+:root[data-theme="system"][data-sky="night"] { --sky-a: #16202e; --sky-b: #2f3f47; --sun: #dfe6ee; --ink: #fbf7e6; }
+}
+
+/* Plants: a pen line around every leaf and petal. Ten kinds, each with its own greens and its own flower. */
+.leaf, .petal, .b1, .b2, .heart, .blade { stroke: var(--pen); stroke-width: .75; stroke-linejoin: round; } .stem { stroke: var(--stem); stroke-width: 1.5; } .curl, .sepal { stroke: var(--pen); stroke-width: 1.4; }
+.petal.bud { fill: #f2c14e; stroke: var(--pen); } .tip .halo, .glyph .halo { fill: #f2c14e; stroke: none; }
+.line1, .line2 { stroke: var(--b1); stroke-width: 1.6; } .line2 { stroke: var(--pen); stroke-width: .8; } .plant.stuck .stem, .stuck .glyph .stem { stroke: var(--pen); }
+.sp-ivy { --leaf: #9cc47c; --b1: #f3a9c2; --b2: #eebc52; } .sp-fern { --leaf: #6f9d62; --b1: #b9d68c; --b2: #eebc52; } .sp-pearls { --leaf: #9fd0bb; --b1: #e3d9f6; --b2: #a98fe0; }
+.sp-wisteria { --leaf: #b4cf8e; --b1: #c3adf0; --b2: #9a7fe0; } .sp-lantern { --leaf: #c3d07a; --b1: #f09a55; --b2: #c95a1b; } .sp-monstera { --leaf: #5f9d78; --b1: #fff3d6; --b2: #eebc52; }
+.sp-willow { --leaf: #c9dba0; --b1: #f8df83; --b2: #e7c659; } .sp-fuchsia { --leaf: #8dbb8e; --b1: #ec6f94; --b2: #9a78d6; } .sp-daisy { --leaf: #a5cb86; --b1: #fffef8; --b2: #eebc52; } .sp-bluebell { --leaf: #8fc0ab; --b1: #9bb9ec; --b2: #fff0b0; }
+
+/* The top bar. */
+#strip { background: var(--bg); } #wings { --needs: #f6d77c; --stuck: #ffab8e; --working: #b6db93; --done: #a9d3e0; --idle: #a3af96; }
+#wings button { font-size: 13.5px; font-weight: 650; letter-spacing: 0; } #aside.high { color: #f6d77c; } #aside.full { color: #ffab8e; } #basket { color: #f3a9c2; }
+#branch { stroke: var(--pen); stroke-width: 2.2; } .plant { border-radius: 14px; } .plant::before { background: radial-gradient(closest-side, var(--heart), transparent); }
+#bud .hanger { --pen: #1d2a17; --stem: #1d2a17; filter: drop-shadow(0 0 1.5px #fffef8cc) drop-shadow(0 1px 2px #0007); }
+
+/* Controls: a chosen cream piece on stone, and buttons in green. */
+#nav { padding-top: 2px; } #tabs { background: var(--stone); box-shadow: none; border-radius: 13px; } #pill { background: var(--chosen); box-shadow: none; border-radius: 10px; } #tabs button { font-weight: 650; } #tabs b { background: var(--green); color: var(--on-green); }
+#find { background: var(--card); box-shadow: inset 0 0 0 1.8px var(--line); border-radius: 12px; } #find:focus-within { box-shadow: inset 0 0 0 2px var(--green); } kbd { box-shadow: inset 0 0 0 1.5px var(--line); }
+.round { border-radius: 10px; } .round:hover { background: var(--glass); }
+.action { border-radius: 11px; font-weight: 700; background: var(--card); color: var(--green); box-shadow: inset 0 0 0 1.8px var(--green); }
+.big .action.main { background: var(--green); color: var(--on-green); box-shadow: none; } .big .action.main:hover { box-shadow: none; filter: brightness(1.1); }
+
+/* The scene: hills, a sun with rays, and a dotted trail with a flag for each chat. */
+.scene { border-radius: 22px; height: 176px; } #greeting small { font-size: 13.5px; opacity: 1; } #greeting strong { font-family: var(--serif); font-weight: 400; font-size: 29px; letter-spacing: -.01em; } #greeting span { font-size: 13.5px; opacity: 1; }
+.cloud { fill: #fffef8; opacity: .55; } [data-theme="dark"] .cloud { opacity: .16; } .star { opacity: 0; } [data-theme="light"] .star { opacity: 0 !important; }
+.ray { stroke: var(--ray); stroke-width: 2; stroke-linecap: round; } .trail { fill: none; stroke: var(--trail); stroke-width: 4; stroke-linecap: round; stroke-dasharray: .1 9; }
+.flag { cursor: pointer; transition: transform .7s var(--soft); } .flag .pole { stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; } .flag .cloth { stroke: var(--ink); stroke-width: 1.4; stroke-linejoin: round; fill: var(--cloth); transform-box: fill-box; transform-origin: 0 50%; transition: transform .35s var(--spring); } .flag:hover .cloth { transform: scaleX(1.18); } .flag text { font: 800 10.5px 'Shantell Sans'; fill: var(--mark); pointer-events: none; }
+.flag { --cloth: #fffef8; --mark: #22301f; } .flag.needs-you { --cloth: #f6e6b0; } .flag.stuck { --cloth: #f2d2c8; } .flag.working { --cloth: #35602f; --mark: #f6e6b0; } .flag.done { --cloth: #cddfe2; }
+
+/* Headings, cards and tiles. */
+.heading { font-family: var(--serif); font-weight: 400; font-size: 19px; letter-spacing: -.005em; } .group .heading b, .tile > .heading > b { font: 700 12px/19px 'Shantell Sans'; background: var(--stone); color: var(--dim); } .group.urgent .heading b { background: var(--green); color: var(--on-green); } button.heading { color: var(--dim); }
+.chat { --fill: var(--card); background: var(--fill); box-shadow: none; border-radius: 18px; } .chat.needs-you { --fill: var(--butter); } .chat.stuck { --fill: var(--pink); } .chat.working { --fill: var(--mint); } .chat.done { --fill: var(--blue); }
+.chat.big { background: var(--fill); } .chat:hover, .chat:focus-within { box-shadow: 0 6px 16px var(--shadow); } .chat::before { background: radial-gradient(240px circle at var(--x) var(--y), #fffef859, transparent 70%); } [data-theme="dark"] .chat::before { background: radial-gradient(240px circle at var(--x) var(--y), #ffffff14, transparent 70%); }
+.chat:not(.big) .drawer { background: linear-gradient(#0000, var(--fill) 45%); } .pot { background: var(--tile); border-radius: 14px; }
+.top strong { font-weight: 750; letter-spacing: 0; font-size: 14.5px; } .big .top strong { font-family: var(--serif); font-weight: 400; font-size: 18px; } .chip { font-size: 12.5px; font-weight: 750; } .chip time { font: 500 12px 'Shantell Sans'; }
+.body p, .body .why { color: var(--text); } .body .meta { color: var(--dim); font-size: 12.5px; } .body .error { color: var(--stuck); font-weight: 600; } .steps .stem { opacity: .9; stroke-width: 1.5; }
+.warning { background: var(--peach); } .warning strong { font-weight: 750; } .warning p { color: var(--text); } .warning .icon { color: var(--needs); }
+.tile { box-shadow: none; border-radius: 18px; } .empty strong { font-family: var(--serif); font-weight: 400; font-size: 19px; }
+
+/* Sunlight: smooth thick lines, with a daisy where you are. */
+.arc .track { stroke: var(--under); } .arc .track, .arc .fill { stroke-width: 9; } .arc .fill { stroke: var(--over); } .arc.high .fill { stroke: #d39a2c; } .arc.full .fill { stroke: var(--stuck); } .arc .ground { stroke: var(--line); }
+.arc .reading b { font-weight: 800; font-size: 28px; letter-spacing: -.02em; } .arc strong { font-weight: 750; } .arc small { font-size: 12.5px; }
+.total { font-family: 'Shantell Sans'; font-size: 13.5px; } .total b { font-size: 21px; font-weight: 800; letter-spacing: -.01em; } .blade { stroke-width: 1; } .blade.mid { fill: #c9dba0; } .current .blade.mid { fill: #f2c14e; } .bare .blade { stroke: none; } .field .ground { stroke: var(--pen); } .field text { font: 11px 'Shantell Sans'; }
+.row span { font-weight: 650; } .row b { font: 600 12.5px 'Shantell Sans'; } .row .track { height: 10px; background: var(--under); } .row i { background: var(--over); }
+.week { background: var(--butter); } .story { color: var(--text); } .facts dd { font-weight: 800; letter-spacing: 0; } .facts dt, .bed small { color: var(--dim); } .bed b { font: 700 12.5px 'Shantell Sans'; } .bed .soil { stroke: var(--pen); opacity: .35; }
+.album strong { font-weight: 750; font-size: 12.5px; } .album small, .diary small { font: 11.5px 'Shantell Sans'; } .pressed { --pen: #4b5a3c; } .pressed .stem { stroke: #4b5a3c; } .pressed .leaf.ok { fill: #a9bd8b; } .diary i { box-shadow: inset 0 0 0 1px var(--pen); } .diary li::before { background: var(--pen); opacity: .3; } .diary strong { font-weight: 750; }
+
+#toast { background: var(--green); color: var(--on-green); font-weight: 650; border-radius: 13px; } #tip { background: var(--green); color: var(--on-green); font-weight: 650; border-radius: 9px; }
+#climber .rail { stroke: var(--line); } #climber .grown { stroke: var(--pen); }
+.wildflowers { display: block; width: 100%; height: 62px; margin-top: 2px; } .wildflowers .grass { fill: none; stroke: var(--pen); stroke-width: 1; stroke-linecap: round; } .wildflowers .leaf { transform-box: view-box; transform-origin: 0 0; }
+
+/* Drawn once after starting, too faint to see: see the end of ui.js. */
+[data-mode="tucked"] .warming #strip, .warming #strip { opacity: .012 !important; clip-path: none !important; transition: none !important; } .warming #strip #panel, .warming #strip .page { visibility: visible !important; } [data-mode="tucked"] .warming #strip * { animation-play-state: running !important; } .warming #strip #wings button, .warming #strip #garden { opacity: 1 !important; }
+
+.pot, .action { position: relative; }

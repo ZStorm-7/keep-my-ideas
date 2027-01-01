@@ -18,11 +18,11 @@ const DEMO = process.argv.includes('--demo')
 const BAR = { width: 660, height: 74 } // the vines, below the menu bar band the strip covers
 const PANEL = { width: 760, height: 600 }
 const MARGIN = 24 // room for the shadow and the bounce
-const THEMES = ['dark', 'light', 'system']
+const THEMES = ['light', 'dark', 'system']
 
 let win, tray, last
 const feed = [] // what changed since the strip started, newest first
-const defaults = { notify: true, sound: true, sfx: true, privacy: false, pinned: [], muted: [], snoozeUntil: 0, autoStart: false, autoHide: true, peek: false, bud: true, weekNote: 0, theme: 'dark', picked: {}, herbarium: [], away: {} }
+const defaults = { notify: true, sound: true, sfx: true, privacy: false, pinned: [], muted: [], snoozeUntil: 0, autoStart: false, autoHide: true, peek: false, bud: true, weekNote: 0, theme: 'light', look: 0, picked: {}, herbarium: [], away: {} }
 let settings = { ...defaults }
 let firstStart = false
 
@@ -390,6 +390,12 @@ app.whenReady().then(() => {
   for (const [id, one] of Object.entries(settings.away)) if (Date.now() - one.at > 15 * 86_400_000) delete settings.away[id]
   // Old picks are of no use after two days.
   for (const [id, pick] of Object.entries(settings.picked)) if (Date.now() - pick.at > 2 * 86_400_000) delete settings.picked[id]
+  // The new look is the panel's, which is light. Everyone starts there once; the theme button goes back to dark.
+  if (settings.look < 2) {
+    settings.theme = 'light'
+    settings.look = 2
+    save()
+  }
   app.on('second-instance', () => show('bar', 4000))
   app.dock?.hide()
   win = new BrowserWindow({

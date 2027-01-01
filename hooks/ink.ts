@@ -61,20 +61,26 @@ export const wrap = (face: Face, size: number, text: string, width: number, most
 const plain = (text: string): string => text.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 const n = (v: number): string => `${Math.round(v * 10) / 10}`
 
+/** Every motion the pictures use. A picture that changes is drawn afresh, so what moves once must be what just changed;
+ *  the rest only breathes. */
+const MOTION = `.m{transform-box:fill-box;transform-origin:center}
+.grow{transform-origin:0 50%;animation:grow .8s cubic-bezier(.2,.9,.25,1) both}.pop{animation:pop .6s cubic-bezier(.2,1.7,.4,1) both}.slide{animation:slide .45s cubic-bezier(.2,.9,.25,1) both}
+.line{stroke-dasharray:1;animation:line .6s .15s ease-out both}.shake{animation:shake .5s ease-in-out both}.sway{transform-origin:50% 100%;animation:sway 5s ease-in-out infinite}.late{animation-delay:-1.9s}.later{animation-delay:-3.4s}
+.hang{transform-origin:50% 0;animation:sway 4.4s ease-in-out infinite}
+.wave{transform-origin:0 50%;animation:wave 2.6s ease-in-out infinite}.spin{animation:spin 26s linear infinite}.slow{animation-duration:120s}.pulse{animation:pulse 2s ease-in-out infinite}.ring{animation:ring 2s ease-out infinite}
+.march{animation:march 1.5s linear infinite}.drift{animation:drift 46s ease-in-out infinite alternate}.fly{animation:fly 17s ease-in-out infinite}.flap{animation:flap .3s ease-in-out infinite alternate}.hum{animation:hum 14s linear infinite}
+@keyframes grow{from{transform:scaleX(.8)}}@keyframes pop{from{transform:scale(.2)}}@keyframes slide{from{transform:translateX(12px);opacity:.2}}@keyframes line{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}@keyframes shake{25%{transform:translateX(-3px)}50%{transform:translateX(3px)}75%{transform:translateX(-2px)}}
+@keyframes sway{50%{transform:rotate(3.5deg)}}@keyframes wave{50%{transform:skewY(-7deg) scaleX(.94)}}@keyframes spin{to{transform:rotate(360deg)}}@keyframes pulse{50%{opacity:.4}}@keyframes ring{from{transform:scale(1);opacity:.7}to{transform:scale(1.9);opacity:0}}@keyframes march{to{stroke-dashoffset:-9.1}}@keyframes drift{to{transform:translateX(46px)}}
+@keyframes fly{0%{transform:translate(0,0)}20%{transform:translate(60px,-22px) rotate(12deg)}45%{transform:translate(130px,10px) rotate(-8deg)}70%{transform:translate(70px,-30px) rotate(10deg)}100%{transform:translate(0,0)}}@keyframes flap{to{transform:scaleX(.3)}}@keyframes hum{0%{transform:translate(0,0)}25%{transform:translate(25%,-9px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}`
+
 export class Sheet {
   private used = new Map<string, string>()
   private parts: string[] = []
-  private style = ''
   constructor(readonly width: number) {}
 
   add(markup: string): this {
     this.parts.push(markup)
-
-    return this
-  }
-
-  css(rules: string): this {
-    this.style += rules
 
     return this
   }
@@ -117,6 +123,6 @@ export class Sheet {
   done(height: number): string {
     const letters = [...this.used].map(([id, shape]) => `<path id="${id}" d="${shape}"/>`).join('')
 
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${n(this.width)}" height="${n(height)}" viewBox="0 0 ${n(this.width)} ${n(height)}">${this.style === '' ? '' : `<style>${this.style}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>`}<defs>${letters}</defs>${this.parts.join('')}</svg>`
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${n(this.width)}" height="${n(height)}" viewBox="0 0 ${n(this.width)} ${n(height)}">${this.parts.some(p => p.includes('class="m ')) ? `<style>${MOTION}</style>` : ''}<defs>${letters}</defs>${this.parts.join('')}</svg>`
   }
 }

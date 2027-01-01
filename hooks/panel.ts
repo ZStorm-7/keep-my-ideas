@@ -45,6 +45,8 @@ export const EMPTY: Board = {
   contextTokens: 0,
   contextWindow: 0,
   hidden: false,
+  placed: false,
+  garden: false,
   pictureButtons: false,
 }
 
@@ -246,7 +248,8 @@ export const kindOf = (tool: string): string =>
 export const askedText = (text: string): string => {
   const said = text.trim()
 
-  return said === '' || /^[/<[]/.test(said) ? '' : short(said, 140)
+  // A long chat is carried on from a summary that arrives as if the user had typed it.
+  return said === '' || /^[/<[]/.test(said) || said.startsWith('This session is being continued from a previous conversation') ? '' : short(said, 140)
 }
 
 export type StepResult = { tool: string; path: string; done: boolean; failed: boolean; what: string }

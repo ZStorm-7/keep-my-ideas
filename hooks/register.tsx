@@ -1,8 +1,9 @@
+import { garden } from './sheet'
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import { EMPTY, FORGET_MS, LIVE_MS, add, askInto, askedText, endRequest, stepInto, storyFrom, takesPictures, describe, goalStep, goalsFrom, isDeclined, isUiFile, limitName, lineDiff, redact, short } from './panel'
-import { draw } from './view'
+import { draw, wayBack } from './view'
 import type { Board, IdeaChange, Limit, Live } from '../types'
 
 const PANE = 'skill-receipt'
@@ -11,7 +12,7 @@ const TITLE = 'This chat'
 const WARN_AT = 80
 const SHOT_COMMAND = 'ideas-shot'
 
-const board = atom({ plugin: 'keep-my-ideas', key: 'board' } as const, EMPTY, { shape: 'board-9' })
+const board = atom({ plugin: 'keep-my-ideas', key: 'board' } as const, EMPTY, { shape: 'board-11' })
 
 /** Writes only what differs: every write redraws the panel, which disturbs scrolling and restarts motion. */
 const change = async ($: EngineInterface, fn: (now: Board) => Board) => {
@@ -114,15 +115,19 @@ async function measure(
   context?: number,
 ) {
   const seen: Limit[] = limits.map(l => ({ kind: l.kind, percent: l.percentUsed, resetsAt: l.resetsAt }))
-  const { warned } = await read($, board)
-  const fresh = seen.filter(l => l.percent >= WARN_AT && !warned.includes(`${l.kind} ${l.resetsAt ?? ''}`))
-  await change($, now => ({
-    ...now,
-    limits: seen,
-    cost: cost ?? now.cost,
-    context: context ?? now.context,
-    warned: [...now.warned, ...fresh.map(l => `${l.kind} ${l.resetsAt ?? ''}`)],
-  }))
+  let fresh: Limit[] = []
+  await change($, now => {
+    // Decided as it is written: of two checks at the same moment only one may warn.
+    fresh = seen.filter(l => l.percent >= WARN_AT && !now.warned.includes(`${l.kind} ${l.resetsAt ?? ''}`))
+
+    return {
+      ...now,
+      limits: seen,
+      cost: cost ?? now.cost,
+      context: context ?? now.context,
+      warned: [...now.warned, ...fresh.map(l => `${l.kind} ${l.resetsAt ?? ''}`)],
+    }
+  })
   for (const l of fresh) $.ui.toast(`Your ${limitName(l.kind)} limit is ${Math.round(l.percent)}% used`)
 }
 
@@ -203,7 +208,7 @@ async function own($: EngineInterface) {
   const id = await $.session.id()
   const was = await read($, board)
   if (was.me === id) return
-  const fresh = was.me === '' ? was : { ...EMPTY, cwd: was.cwd, shot: was.shot, limits: was.limits, warned: was.warned, codex: was.codex, protected: was.protected, history: was.history, hidden: was.hidden, pictureButtons: was.pictureButtons }
+  const fresh = was.me === '' ? was : { ...EMPTY, cwd: was.cwd, shot: was.shot, limits: was.limits, warned: was.warned, codex: was.codex, protected: was.protected, history: was.history, hidden: was.hidden, placed: was.placed, garden: was.garden, pictureButtons: was.pictureButtons }
   const rows = was.me === '' && was.requests.length > 0 ? [] : await $.session.messages().catch(() => [])
   await change($, () => ({ ...storyFrom(fresh, Array.isArray(rows) ? (rows as never) : []), me: id }))
   await facts($)
@@ -321,17 +326,26 @@ async function seat($: EngineInterface, to: Seat) {
   // 'full' is newer than some versions' types; those that do not know it open the panel beside the chat.
   const placement = (to === 'full' ? 'full' : 'widget') as 'widget'
   const opened = await $.ui.open({ id: PANE, title: TITLE, ...(to === 'side' ? {} : { placement }) })
-  if (!opened.isPlaced) $.ui.toast(short(`Type /${COMMAND} to show the panel. ${opened.reason}`, 200))
+  await change($, now => ({ ...now, placed: opened.isPlaced }))
+  if (!opened.isPlaced) $.ui.toast(short(`The panel could not open here. ${opened.reason}`, 200))
+}
+
+/** The garden behind the whole window, which reaches the tab row and the edges the panel cannot draw on. It tints the chat
+ *  too and takes the place of any other look, so it is there only for a person who pressed for it. */
+async function grow($: EngineInterface, wanted: boolean) {
+  const out = wanted ? await $.theme.set({ backdrop: { scene: 'garden', glass: { blur: 1, opacity: 0.8 } } }) : await $.theme.clear()
+  await change($, now => ({ ...now, garden: wanted }))
+  if (wanted && !out.isDrawn) $.ui.toast(short(`The garden could not be drawn here. ${out.reason}`, 200))
 }
 
 async function hide($: EngineInterface) {
   await change($, now => ({ ...now, hidden: true }))
   await $.ui.close({ id: PANE })
-  $.ui.toast(`Panel hidden in this chat. Type /${COMMAND} to bring it back.`)
 }
 
 async function open($: EngineInterface) {
   const opened = await $.ui.open({ id: PANE, title: TITLE })
+  await change($, now => ({ ...now, placed: opened.isPlaced }))
   await own($).catch(() => {})
   await refreshIdeas($)
   await refreshAgents($)
@@ -355,6 +369,7 @@ export const register: Register = on => {
     })
     const target = await $.store.get(`shot:${e.cwd}`).catch(() => undefined)
     if (typeof target === 'string') await change($, now => ({ ...now, shot: { ...now.shot, target } }))
+    if ((await $.store.get('garden').catch(() => false)) === true) void grow($, true).catch(() => {})
     $.clock.every(TICK_MS, () => void tick($).catch(() => {}))
     // Every session gets the panel, unless the person turned that off. Not awaited: it must not slow the start.
     // The desktop app starts sessions as not interactive and attaches afterwards: see session.attach.
@@ -362,6 +377,13 @@ export const register: Register = on => {
     else void report($)
 
     return next(e)
+  })
+
+  on('ui.render', { component: 'Backdrop' }, ($, e, next) => {
+    if (e.props.plugin !== 'keep-my-ideas' || e.surface !== 'desktop') return next(e)
+    const { Svg } = $.ui.resolve(e)
+
+    return <Svg source={garden()} alt="Leaves" isInteractive />
   })
 
   on('session.attach', async ($, e, next) => {
@@ -460,7 +482,7 @@ export const register: Register = on => {
     if (isOurs || (await $.store.get('autoOpen').catch(() => true)) !== false) {
       // The app may hold back a panel nobody asked for, so say how to get it rather than failing quietly.
       const opened = await open($).catch((error: unknown) => ({ isPlaced: false as const, reason: String(error) }))
-      if (isOurs && !opened.isPlaced) $.ui.toast(short(`Type /${COMMAND} to show the ideas panel. ${opened.reason}`, 200))
+      if (isOurs && !opened.isPlaced) $.ui.toast(short(`Press Open panel above the message box, or type /${COMMAND}. ${opened.reason}`, 200))
     }
 
     return next(e)
@@ -553,6 +575,18 @@ export const register: Register = on => {
     return next(e)
   })
 
+  // Hidden is not gone: a flag above the message box opens the panel again with one press.
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    if (e.plugin !== 'keep-my-ideas' || e.props.hasSurvey) return next(e)
+    const b = await read($, board)
+    if (b.me === '' || (b.placed && !b.hidden)) return next(e)
+
+    return wayBack($, e, b, async () => {
+      await change($, now => ({ ...now, hidden: false }))
+      await open($)
+    })
+  })
+
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) =>
     draw($, e, await read($, board), await $.clock.now(), {
       preview: id => previewRestore($, id),
@@ -564,6 +598,10 @@ export const register: Register = on => {
       refresh: () => refreshIdeas($),
       seat: to => seat($, to),
       hide: () => hide($),
+      grow: async wanted => {
+        await $.store.set('garden', wanted)
+        await grow($, wanted)
+      },
       compare: async () => {
         const { shot: now } = await read($, board)
         await shot($, ['open', now.page]).catch(error => problem($, 'open-shot', `Could not open it: ${String(error)}`))

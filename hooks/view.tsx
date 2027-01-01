@@ -19,6 +19,7 @@ export type Actions = {
   refresh: () => Promise<unknown>
   seat: (to: 'side' | 'full' | 'small') => Promise<unknown>
   hide: () => Promise<unknown>
+  grow: (on: boolean) => Promise<unknown>
   compare: () => Promise<unknown>
   rename: (id: string) => Promise<unknown>
   named: (id: string, value: string) => Promise<unknown>
@@ -107,6 +108,49 @@ export const stripSvg = (marks: string): string => {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="12" viewBox="0 0 144 12">${cells
     .map((mark, i) => `<rect x="${i * 6}" y="0" width="5" height="12" fill="${color(mark)}"/>`)
     .join('')}</svg>`
+}
+
+type Mood = 'needs' | 'working' | 'stuck' | 'ready' | 'new'
+const MOODS: Record<Mood, [string, string]> = {
+  needs: [INK.amber, 'Your ideas changed'],
+  working: [INK.green, 'Working'],
+  stuck: [INK.red, 'The last step failed'],
+  ready: [INK.blue, 'Waiting for you'],
+  new: [INK.dim, 'Nothing asked yet'],
+}
+
+/** How this chat is doing, with its colour and its words. */
+const moodOf = (b: Board): [Mood, string, string] => {
+  const latest = b.requests[b.requests.length - 1]
+  const lastFailed = b.activity[b.activity.length - 1]?.startsWith('✗') ?? false
+  const mood: Mood = b.ideas.length > 0 ? 'needs' : b.busy ? 'working' : latest?.state === 'failed' || lastFailed ? 'stuck' : latest ? 'ready' : 'new'
+
+  return [mood, ...MOODS[mood]]
+}
+
+/** While the panel is off the screen: one button above the message box, at the side the panel opens on. */
+export function wayBack($: EngineInterface, e: RenderInput<'AbovePrompt'>, b: Board, open: () => unknown) {
+  const elements = $.ui.resolve(e)
+  const { Box, Text, Button } = elements
+  const Svg = e.surface !== 'terminal' && 'Svg' in elements ? elements.Svg : undefined
+  const [mood, color, word] = moodOf(b)
+  const p = sheet.flag(word, mood)
+
+  return (
+    <Box justifyContent="flex-end">
+      {Svg && b.pictureButtons ? (
+        <Button key="open-panel" plain label="Open panel" onPress={open}>
+          <Svg source={p.source} width={p.width} height={p.height} alt={p.alt} />
+        </Button>
+      ) : (
+        <Button key="open-panel" plain onPress={open}>
+          <Text bold color={color}>
+            {'⚑ Open panel'}
+          </Text>
+        </Button>
+      )}
+    </Box>
+  )
 }
 
 export function draw(
@@ -389,16 +433,7 @@ export function draw(
   const removed = b.changes.reduce((sum, c) => sum + c.removed, 0)
   const latest = b.requests[b.requests.length - 1]
   const first = b.requests[0]
-  const lastFailed = b.activity[b.activity.length - 1]?.startsWith('✗') ?? false
-  const mood: 'needs' | 'working' | 'stuck' | 'ready' | 'new' = needs > 0 ? 'needs' : b.busy ? 'working' : latest?.state === 'failed' || lastFailed ? 'stuck' : latest ? 'ready' : 'new'
-  const MOODS = {
-    needs: [INK.amber, 'Your ideas changed'],
-    working: [INK.green, 'Working'],
-    stuck: [INK.red, 'The last step failed'],
-    ready: [INK.blue, 'Waiting for you'],
-    new: [INK.dim, 'Nothing asked yet'],
-  } as const
-  const [moodColor, moodWord] = MOODS[mood]
+  const [mood, moodColor, moodWord] = moodOf(b)
   const project = base(b.cwd) || 'This chat'
   const marks = b.doing.main?.marks ?? ''
   const step = b.doing.main?.last.slice(2) ?? ''
@@ -416,7 +451,12 @@ export function draw(
 
   // ---------- In the apps the panel is drawn: its own type, smooth bars, plants. The terminal keeps the plain one below. ----------
   if (Svg) {
-    const show = (p: Picture) => <Svg source={p.source} alt={p.alt} />
+    let tall = 0
+    const show = (p: Picture) => {
+      tall += p.height + 14
+
+      return <Svg source={p.source} alt={p.alt} />
+    }
     const press = (key: string, words: string, look: 'filled' | 'outline' | 'chosen' | 'quiet', onPress: () => unknown) => {
       const p = sheet.button(words, look)
 
@@ -442,7 +482,8 @@ export function draw(
       )
     }
     const seats = (
-      <Box justifyContent="flex-end">
+      <Box justifyContent="space-between" alignItems="center" gap={1}>
+        {b.pictureButtons && placement !== 'widget' ? press('garden', b.garden ? 'Clear the leaves' : 'Leafy window', 'outline', () => act.grow(!b.garden)) : <Box />}
         <Box borderStyle="round" borderColor={C.stone} backgroundColor={C.stone}>
           {press('seat-full', 'Full', placement === 'full' ? 'chosen' : 'quiet', () => act.seat('full'))}
           {press('seat-side', 'Side', placement === 'full' || placement === 'widget' ? 'quiet' : 'chosen', () => act.seat('side'))}
@@ -704,8 +745,8 @@ export function draw(
       </Box>
     )
 
-    return (
-      <Box flexDirection="column" gap={1} paddingX={1} paddingY={1} backgroundColor={C.ground} minHeight={e.props.scroll?.bodyRows}>
+    const page = (
+      <Box flexDirection="column" gap={1}>
         {seats}
         {show(
           sheet.hero(all, {
@@ -732,7 +773,46 @@ export function draw(
             {rest}
           </Box>
         )}
-        {show(sheet.meadow(all, 'Only about this chat. It all stays on your computer.'))}
+      </Box>
+    )
+    const foot = 'Only about this chat. It all stays on your computer.'
+
+    // Over the whole window the page reaches every edge. Beside the chat the app leaves a margin round it, so there the
+    // panel has a shape of its own: a branch on top, a hedge up each side and a meadow to stand on.
+    if (placement === 'full') {
+      return (
+        <Box flexDirection="column" gap={1} paddingX={1} paddingY={1} backgroundColor={C.ground} minHeight={e.props.scroll?.bodyRows}>
+          {page}
+          {show(sheet.meadow(all, foot))}
+        </Box>
+      )
+    }
+    const climber = (which: 'left' | 'right') => {
+      // The buttons and the parts drawn as plain boxes are not counted in `tall`, so there is room for them on top.
+      const need = tall + 700 + (b.ideas.length > 0 || b.details ? 1600 : 0)
+      const p = sheet.hedge(which, need)
+
+      return (
+        <Box position="absolute" top={1} bottom={2} {...(which === 'left' ? { left: 0 } : { right: 0 })} width={2.6} overflow="hidden">
+          <Box flexDirection="column" flexShrink={0}>
+            <Svg source={p.source} width={p.width} height={p.height} alt="" />
+            {need > sheet.LONG && <Svg source={p.source} width={p.width} height={p.height} alt="" />}
+          </Box>
+        </Box>
+      )
+    }
+
+    return (
+      <Box flexDirection="column" position="relative">
+        {show(sheet.canopy(all))}
+        <Box marginX={1} paddingX={1.6} backgroundColor={C.ground}>
+          <Box flexDirection="column" flexGrow={1} minWidth={0} paddingBottom={1}>
+            {page}
+          </Box>
+        </Box>
+        {show(sheet.meadow(all, foot, true))}
+        {climber('left')}
+        {climber('right')}
       </Box>
     )
   }

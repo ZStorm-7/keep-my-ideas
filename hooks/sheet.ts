@@ -42,22 +42,94 @@ const daisy = (x: number, y: number, tall: number, lean = 0, size = 9, petal = '
 const grass = (x: number, y: number): string => `<path d="M${f(x)} ${f(y)}q-1-9-6-15M${f(x)} ${f(y)}q0-12 2-20M${f(x)} ${f(y)}q1-8 7-13" fill="none" stroke="${C.dark}" stroke-width="1.1" stroke-linecap="round"/>`
 
 /** A strip of wild flowers to end on. */
-export const meadow = (width: number, words: string): Picture => {
+/** How far in from the panel's sides its page begins; the hedge grows across that line. */
+const EDGE = 9
+
+/** The ground at the foot of the panel, the last thing on it: it rounds off the page. */
+export const meadow = (width: number, words: string, edged = false): Picture => {
   const s = new Sheet(width)
-  s.css('.a{animation:w 6s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}.b{animation-delay:-2s}.c{animation-delay:-4s}@keyframes w{50%{transform:rotate(2.5deg)}}')
   const kinds = [(x: number) => daisy(x, 66, 46, 3), (x: number) => sprig(x, 66, 50, -3), (x: number) => fern(x, 66, 42, 2), (x: number) => daisy(x, 66, 34, -4, 7, '#f6e6b0'), (x: number) => sprig(x, 66, 38, 4, '#c5d6a6')]
   const many = Math.floor((width - 20) / 34)
-  for (let i = 0; i < many; i++) s.add(`<g class="a ${'abc'[i % 3]}">${kinds[i % kinds.length]!(24 + i * 34)}</g>${grass(41 + i * 34, 66)}`)
-  s.box(0, 66, width, 42, '#d3dec1', 0).text(words, width / 2, 91, { size: 12.5, fill: C.dark, align: 'center', fit: width - 24 })
+  if (edged) s.add(`<path d="M${EDGE} 0H${f(width - EDGE)}V70H${EDGE}z" fill="${C.ground}"/>`)
+  for (let i = 0; i < many; i++) s.add(`<g class="m sway ${['', 'late', 'later'][i % 3]}">${kinds[i % kinds.length]!(24 + i * 34)}</g>${grass(41 + i * 34, 66)}`)
+  s.add(butterfly(width * 0.35, 20, '#f3a9c2') + (width > 500 ? butterfly(width * 0.72, 26, '#f6e6b0') : ''))
+  s.add(`<path d="M0 72Q${f(width * 0.25)} 60 ${f(width * 0.5)} 66T${f(width)} 66V82Q${f(width)} 108 ${f(width - 28)} 108H28Q0 108 0 82z" fill="#d3dec1"/>`)
+  s.text(words, width / 2, 92, { size: 12.5, fill: C.dark, align: 'center', fit: width - 40 })
 
   return done(s, 108, words)
 }
 
+/** The top of the panel: a branch across it with leaves hanging down, so it grows out of the app instead of sitting in a box. */
+export const canopy = (width: number): Picture => {
+  const s = new Sheet(width)
+  const at = (x: number) => 13 + Math.sin(x / 47) * 3
+  s.add(`<path d="M${EDGE} 46V34Q${EDGE} 12 34 12H${f(width - 34)}Q${f(width - EDGE)} 12 ${f(width - EDGE)} 34V46z" fill="${C.ground}"/>`)
+  s.add(`<path d="${Array.from({ length: Math.floor((width - 8) / 12) + 1 }, (_, i) => `${i ? 'L' : 'M'}${4 + i * 12} ${f(at(4 + i * 12))}`).join('')}" fill="none" stroke="${C.dark}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`)
+  for (let x = 10, i = 0; x < width - 8; x += 15, i++) {
+    s.add(leaf(x, at(x), -50 - (i % 3) * 14, 13, 4.4, i % 2 ? '#86b46c' : '#5f8a55'))
+    s.add(leaf(x + 6, at(x + 6), 70 + (i % 4) * 14, 15 + (i % 3) * 2, 4.8, i % 3 ? '#a5cb86' : '#6f9d5c'))
+    if (i % 5 === 2) s.add(`<g transform="translate(${x} ${f(at(x))})"><g class="m hang ${['', 'late', 'later'][i % 3]}"><path d="M0 0q3 9 0 17" fill="none" stroke="${C.dark}" stroke-width="1.3"/>${leaf(1, 8, 30, 9, 3.4, '#a5cb86')}${leaf(1, 11, 150, 9, 3.4, '#86b46c')}${Array.from({ length: 8 }, (_, k) => leaf(0, 21, k * 45, 6, 2.2, i % 2 ? '#f3c7d3' : '#fffef8')).join('')}<circle cx="0" cy="21" r="2.2" fill="#eebc52" stroke="${C.dark}" stroke-width=".9"/></g></g>`)
+  }
+
+  return done(s, 46, '')
+}
+
+/** One side of the panel, a climbing hedge. It is a little longer than the panel, which cuts it where it ends. A
+ *  picture may be 4096 high at most; at that length a second one on top of it meets it unseen. */
+export const LONG = 17 * 240
+const PART = 17 * 30
+const grown: { [side: string]: Picture } = {}
+export const hedge = (side: 'left' | 'right', wanted: number): Picture => {
+  const long = Math.min(LONG, Math.ceil(wanted / PART) * PART)
+  const kept = grown[side + long]
+  if (kept) return kept
+  const s = new Sheet(20)
+  const shades = ['#5f8a55', '#86b46c', '#a5cb86']
+  const leaves = ['', '', '']
+  let stem = 'M10 0'
+  let petals = ''
+  let hearts = ''
+  for (let y = 0, i = side === 'left' ? 0 : 1; y < long; y += 17, i++) {
+    stem += `q${i % 2 ? -4 : 4} 8.5 0 17`
+    const out = i % 2 ? 1 : -1
+    leaves[i % 3] += `M10 ${y + 12}q${out} -11 ${out * 9.4} -13q${out} 11 ${out * -9.4} 13zM10 ${y + 15}q${out * -1} 1 ${out * -8} -2q${out * 3} 7 ${out * 8} 2z`
+    if (i % 9 === 4) {
+      for (let k = 0; k < 5; k++) petals += `M10 ${y + 4}m${f(Math.cos(k * 1.257) * 4.2 - 2.7)} ${f(Math.sin(k * 1.257) * 4.2)}a2.7 2.7 0 1 0 5.4 0a2.7 2.7 0 1 0 -5.4 0z`
+      hearts += `M7.8 ${y + 4}a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0z`
+    }
+  }
+  const pen = `stroke="${C.dark}" stroke-width="1" stroke-linejoin="round"`
+  s.add(`<path d="${stem}" fill="none" stroke="${C.dark}" stroke-width="2"/>${leaves.map((d, i) => `<path d="${d}" fill="${shades[i]}" ${pen}/>`).join('')}<path d="${petals}" fill="${side === 'left' ? '#fffef8' : '#f3c7d3'}" ${pen}/><path d="${hearts}" fill="#eebc52" ${pen}/>`)
+
+  return (grown[side + long] = done(s, long, ''))
+}
+
+/** What can stand behind the whole window: leaves in the dark, or on paper in the app's light look. */
+let scene = ''
+export const garden = (): string => {
+  if (scene !== '') return scene
+  const plants = Array.from({ length: 21 }, (_, n) => {
+    const x = n * 80 + ((n * 37) % 30)
+    const way = (y: number) => x + Math.sin(y / 90 + n) * 16
+    const long = 1000 - ((n * 53) % 7) * 70
+    const fill = ['#4d7a45', '#6f9d5c', '#8db873'][n % 3]!
+    const rungs = Array.from({ length: Math.floor(long / 44) }, (_, i) => i * 44 + 20)
+
+    return `<path d="M${f(way(0))} 0${rungs.map(y => `L${f(way(y))} ${y}`).join('')}" fill="none" stroke="#35602f" stroke-width="3"/>${rungs.map((y, i) => leaf(way(y), y, i % 2 ? 35 : 145, 38, 11, fill)).join('')}`
+  }).join('')
+  scene = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice"><style>.g{fill:#1b2b19}@media (prefers-color-scheme:light){.g{fill:#dfe8cf}}</style><rect class="g" width="1600" height="1000"/>${plants}</svg>`
+
+  return scene
+}
+
 // ---------- shared pieces ----------
 /** A smooth bar with a round end. Nothing in it is made of blocks. */
+const butterfly = (x: number, y: number, color: string): string =>
+  `<g transform="translate(${f(x)} ${f(y)})"><g class="m fly"><g class="m flap"><path d="M0 0C-10-10-12 4-1 2C-8 7-2 10 0 3zM0 0C10-10 12 4 1 2C8 7 2 10 0 3z" fill="${color}" stroke="${C.dark}" stroke-width="1"/></g></g></g>`
+
 const bar = (s: Sheet, x: number, y: number, w: number, share: number, fill = C.green, track = C.stone, h = 10): void => {
   s.box(x, y, w, h, track, h / 2)
-  if (share > 0) s.box(x, y, Math.max(h, w * Math.min(1, share)), h, fill, h / 2)
+  if (share > 0) s.box(x, y, Math.max(h, w * Math.min(1, share)), h, fill, h / 2, ' class="m grow"')
 }
 
 const pill = (s: Sheet, words: string, x: number, y: number, fill: string, ink = C.ink, size = 12.5): number => {
@@ -97,15 +169,15 @@ export const hero = (width: number, { title, first, about, mood, word, flags }: 
   const land = PAD + 24 + 14 + head.length * size * 1.18 + start.length * 19 + 24
   const height = land + 118
   const s = new Sheet(width)
-  s.css('.sun{animation:s 7s ease-in-out infinite;transform-box:fill-box;transform-origin:center}.a{animation:w 5s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}.dot{animation:d 2s ease-in-out infinite}@keyframes s{50%{transform:scale(1.05)}}@keyframes w{50%{transform:rotate(3deg)}}@keyframes d{50%{opacity:.35}}')
   s.add(`<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#bfd6d2"/><stop offset=".55" stop-color="#dde4bf"/><stop offset="1" stop-color="#f3e9bd"/></linearGradient><clipPath id="c"><rect width="${width}" height="${f(height)}" rx="22"/></clipPath></defs><g clip-path="url(#c)"><rect width="${width}" height="${f(height)}" fill="url(#sky)"/>`)
   const sun = { x: width * 0.78, y: land + 30 }
-  s.add(`<g class="sun"><circle cx="${f(sun.x)}" cy="${f(sun.y)}" r="40" fill="#f8eeb4" opacity=".7"/><circle cx="${f(sun.x)}" cy="${f(sun.y)}" r="25" fill="#f7e08f"/>${Array.from({ length: 24 }, (_, i) => `<path transform="translate(${f(sun.x)} ${f(sun.y)}) rotate(${i * 15})" d="M46 0h${i % 2 ? 6 : 10}" stroke="#e3cb74" stroke-width="2" stroke-linecap="round"/>`).join('')}</g>`)
+  s.add(`<g fill="${C.card}" opacity=".6"><g class="m drift"><path transform="translate(${f(width * 0.46)} ${f(PAD + 8)})" d="M0 14q2-10 13-9q5-10 17-5q12-3 14 8q10 1 9 9q0 5-8 5H6q-9-1-6-8z"/></g><g class="m drift later"><path transform="translate(${f(width * 0.12)} ${f(land - 14)}) scale(.7)" d="M0 14q2-10 13-9q5-10 17-5q12-3 14 8q10 1 9 9q0 5-8 5H6q-9-1-6-8z"/></g></g>`)
+  s.add(`<g><circle cx="${f(sun.x)}" cy="${f(sun.y)}" r="40" fill="#f8eeb4" opacity=".7"/><circle cx="${f(sun.x)}" cy="${f(sun.y)}" r="25" fill="#f7e08f"/><g class="m spin slow">${Array.from({ length: 24 }, (_, i) => `<path transform="translate(${f(sun.x)} ${f(sun.y)}) rotate(${i * 15})" d="M46 0h${i % 2 ? 6 : 10}" stroke="#e3cb74" stroke-width="2" stroke-linecap="round"/>`).join('')}</g></g>`)
   const hill = (up: number, a: number, b: number, fill: string): string => `<path d="M0 ${f(land + up + a)}C${f(width * 0.22)} ${f(land + up - b)} ${f(width * 0.38)} ${f(land + up - b)} ${f(width * 0.58)} ${f(land + up + a * 0.7)}S${f(width * 0.86)} ${f(land + up + a * 1.1)} ${width} ${f(land + up - b * 0.5)}V${f(height)}H0z" fill="${fill}"/>`
   s.add(hill(26, 18, 18, '#b9c997') + hill(50, 14, 10, '#a3b67f') + hill(76, 10, 4, '#8aa369'))
   // The trail, and a flag wherever something was asked.
   const walk = (t: number) => ({ x: 26 + (width - 92) * t, y: height - 20 - t * 46 - Math.sin(t * Math.PI * 2.2) * 9 })
-  s.add(`<path d="${Array.from({ length: 41 }, (_, i) => `${i ? 'L' : 'M'}${f(walk(i / 40).x)} ${f(walk(i / 40).y)}`).join('')}" fill="none" stroke="${C.card}" stroke-width="4" stroke-linecap="round" stroke-dasharray=".1 9"/>`)
+  s.add(`<path d="${Array.from({ length: 41 }, (_, i) => `${i ? 'L' : 'M'}${f(walk(i / 40).x)} ${f(walk(i / 40).y)}`).join('')}" fill="none" stroke="${C.card}" stroke-width="4" stroke-linecap="round" stroke-dasharray=".1 9"${mood === 'working' ? ' class="m march"' : ''}/>`)
   const shown = flags.slice(-6)
   shown.forEach((flag, i) => {
     const p = walk(shown.length === 1 ? 0.55 : 0.06 + (0.9 * i) / (shown.length - 1))
@@ -113,13 +185,13 @@ export const hero = (width: number, { title, first, about, mood, word, flags }: 
     const tall = last ? 34 : 25
     const w = measure('bold', 12, `${flag.number}`) + 18
     const fill = last ? C.green : flag.state === 'failed' ? C.pink : C.card
-    s.add(`<g${last ? ' class="a"' : ''}><path d="M${f(p.x)} ${f(p.y)}v${-tall}" stroke="${C.ink}" stroke-width="1.8" stroke-linecap="round"/><path d="M${f(p.x)} ${f(p.y - tall)}h${f(w)}l-5 8.5l5 8.5h${f(-w)}z" fill="${fill}" stroke="${C.ink}" stroke-width="1.5" stroke-linejoin="round"/>`)
+    s.add(`<path d="M${f(p.x)} ${f(p.y)}v${-tall}" stroke="${C.ink}" stroke-width="1.8" stroke-linecap="round"/><g class="m wave ${last ? '' : i % 2 ? 'late' : 'later'}"><path d="M${f(p.x)} ${f(p.y - tall)}h${f(w)}l-5 8.5l5 8.5h${f(-w)}z" fill="${fill}" stroke="${C.ink}" stroke-width="1.5" stroke-linejoin="round"/>`)
     s.text(`${flag.number}`, p.x + 6, p.y - tall + 12.8, { face: 'bold', size: 12, fill: last ? C.butter : C.ink }).add('</g>')
   })
-  s.add(`<g class="a">${daisy(width - 26, height + 2, 62, -5)}</g>${sprig(width - 50, height + 2, 38, 4)}${fern(12, height + 2, 34, 3)}</g>`)
+  s.add(`<g class="m sway">${daisy(width - 26, height + 2, 62, -5)}</g><g class="m sway late">${sprig(width - 50, height + 2, 38, 4)}</g><g class="m sway later">${fern(12, height + 2, 34, 3)}</g>${butterfly(width * 0.3, land + 6, '#f3a9c2')}</g>`)
   const tone = mood === 'needs' ? C.butter : mood === 'stuck' ? C.pink : C.card
   const wide = measure('bold', 12.5, word) + 36
-  s.box(PAD, PAD, wide, 26, tone, 13).add(`<circle${mood === 'working' ? ' class="dot"' : ''} cx="${PAD + 14}" cy="${PAD + 13}" r="4.5" fill="${mood === 'stuck' ? C.warn : mood === 'needs' ? '#c98a12' : mood === 'working' ? C.green : '#7d9a9f'}"/>`)
+  s.box(PAD, PAD, wide, 26, tone, 13).add(`<circle${mood === 'working' ? ' class="m pulse"' : ''} cx="${PAD + 14}" cy="${PAD + 13}" r="4.5" fill="${mood === 'stuck' ? C.warn : mood === 'needs' ? '#c98a12' : mood === 'working' ? C.green : '#7d9a9f'}"/>`)
   s.text(word, PAD + 25, PAD + 17.5, { face: 'bold', size: 12.5 })
   s.text(about, width - PAD, PAD + 17.5, { size: 12.5, fill: C.soft, align: 'right', fit: room - wide - 14 })
   const y = PAD + 24 + 14 + size * 0.95
@@ -137,8 +209,8 @@ const vine = (s: Sheet, marks: string, x: number, y: number, width: number): voi
   const end = Math.max(steps.length, 1)
   const path = (to: number): string => Array.from({ length: to * 4 + 1 }, (_, i) => `${i ? 'L' : 'M'}${f(at(i / 4).x)} ${f(at(i / 4).y)}`).join('')
   s.add(`<path d="${path(24)}" fill="none" stroke="${C.dark}" stroke-opacity=".16" stroke-width="2" stroke-linecap="round" stroke-dasharray=".1 7"/><path d="${path(end)}" fill="none" stroke="${C.dark}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`)
-  steps.forEach((mark, i) => s.add(leaf(at(i + 0.5).x, at(i + 0.5).y, i % 2 ? 48 : -48, Math.min(22, gap * 1.1 + 4), 6.6, mark === 'x' ? '#e07b45' : mark === '-' ? C.stone : i % 3 ? '#a5cb86' : '#86b46c')))
-  s.add(`<circle cx="${f(at(end).x)}" cy="${f(at(end).y)}" r="4" fill="#eebc52" stroke="${C.dark}" stroke-width="1.4"/>`)
+  steps.forEach((mark, i) => s.add(`${i === steps.length - 1 ? '<g class="m pop">' : ''}${leaf(at(i + 0.5).x, at(i + 0.5).y, i % 2 ? 48 : -48, Math.min(22, gap * 1.1 + 4), 6.6, mark === 'x' ? '#e07b45' : mark === '-' ? C.stone : i % 3 ? '#a5cb86' : '#86b46c')}${i === steps.length - 1 ? '</g>' : ''}`))
+  s.add(`<circle class="m ring" cx="${f(at(end).x)}" cy="${f(at(end).y)}" r="4" fill="#eebc52"/><circle cx="${f(at(end).x)}" cy="${f(at(end).y)}" r="4" fill="#eebc52" stroke="${C.dark}" stroke-width="1.4"/>`)
 }
 
 export const now = (width: number, { busy, step, marks, note, kinds }: { busy: boolean; step: string; marks: string; note: string; kinds: [string, number][] }): Picture =>
@@ -146,7 +218,9 @@ export const now = (width: number, { busy, step, marks, note, kinds }: { busy: b
     const room = width - 2 * PAD
     heading(s, busy ? 'Right now' : 'So far', note, 34)
     let y = 60
+    s.add('<g class="m slide">')
     y += s.lines(step, PAD, y, room, { face: 'bold', size: 14.5, most: 2 })
+    s.add('</g>')
     if (marks !== '') {
       vine(s, marks, PAD + 2, y + 16, room - 8)
       y += 46
@@ -177,7 +251,7 @@ export const plan = (width: number, goals: { text: string; status: string }[], f
     const share = finished / Math.max(1, goals.length)
     bar(s, PAD, 50, room, share, C.green, C.mint, 12)
     const tip = PAD + Math.max(8, room * share)
-    s.add(Array.from({ length: 7 }, (_, i) => `<ellipse transform="translate(${f(tip)} 56) rotate(${f((360 / 7) * i)})" cx="7" rx="5" ry="3.2" fill="${C.card}" stroke="${C.dark}" stroke-width="1.1"/>`).join('') + `<circle cx="${f(tip)}" cy="56" r="4" fill="#eebc52" stroke="${C.dark}" stroke-width="1.1"/>`)
+    s.add('<g class="m spin">' + Array.from({ length: 7 }, (_, i) => `<ellipse transform="translate(${f(tip)} 56) rotate(${f((360 / 7) * i)})" cx="7" rx="5" ry="3.2" fill="${C.card}" stroke="${C.dark}" stroke-width="1.1"/>`).join('') + `<circle cx="${f(tip)}" cy="56" r="4" fill="#eebc52" stroke="${C.dark}" stroke-width="1.1"/></g>`)
     let y = 92
     const list = goals.slice(-9)
     list.forEach((g, i) => {
@@ -185,7 +259,9 @@ export const plan = (width: number, goals: { text: string; status: string }[], f
       const lines = wrap(is === 'now' ? 'bold' : 'sans', 14, g.text, room - 34 - (is === 'now' ? 46 : 0), 2)
       const tall = Math.max(30, lines.length * 19 + 11)
       if (i < list.length - 1) s.add(`<path d="M${PAD + 10} ${y + 8}v${tall - 16}" stroke="${is === 'done' ? C.sage : C.line}" stroke-width="2.5" stroke-linecap="round"${is === 'done' ? '' : ' stroke-dasharray=".1 6"'}/>`)
-      s.add(`<circle cx="${PAD + 10}" cy="${y - 5}" r="10" fill="${is === 'done' ? C.green : is === 'now' ? C.butter : C.card}" stroke="${is === 'done' ? C.green : is === 'now' ? '#c98a12' : C.sage}" stroke-width="2"/>${is === 'done' ? `<path d="M${PAD + 5.4} ${y - 4.6}l3.4 3.4l6-7" fill="none" stroke="${C.card}" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>` : is === 'now' ? `<circle cx="${PAD + 10}" cy="${y - 5}" r="3.6" fill="#c98a12"/>` : ''}`)
+      const newest = is === 'done' && list[i + 1]?.status !== 'completed'
+      if (is === 'now') s.add(`<circle class="m ring" cx="${PAD + 10}" cy="${y - 5}" r="10" fill="none" stroke="#c98a12" stroke-width="2"/>`)
+      s.add(`<circle${newest ? ' class="m pop"' : ''} cx="${PAD + 10}" cy="${y - 5}" r="10" fill="${is === 'done' ? C.green : is === 'now' ? C.butter : C.card}" stroke="${is === 'done' ? C.green : is === 'now' ? '#c98a12' : C.sage}" stroke-width="2"/>${is === 'done' ? `<path${newest ? ' class="m line" pathLength="1"' : ''} d="M${PAD + 5.4} ${y - 4.6}l3.4 3.4l6-7" fill="none" stroke="${C.card}" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>` : is === 'now' ? `<circle class="m pulse" cx="${PAD + 10}" cy="${y - 5}" r="3.6" fill="#c98a12"/>` : ''}`)
       lines.forEach((line, k) => s.text(line, PAD + 32, y + k * 19, { face: is === 'now' ? 'bold' : 'sans', size: 14, fill: is === 'done' ? C.soft : C.ink }))
       if (is === 'now') pill(s, 'Now', width - PAD - measure('bold', 12.5, 'Now') - 20, y - 17, C.butter)
       y += tall
@@ -199,7 +275,7 @@ export const troubles = (width: number, list: { text: string; times: number }[],
     heading(s, 'What went wrong', note, 34)
     let y = 60
     for (const t of list.slice(-4)) {
-      s.add(`<path d="M${PAD + 2} ${y - 9}l8 8m0-8l-8 8" stroke="${C.warn}" stroke-width="2.4" stroke-linecap="round"/>`)
+      s.add(`<path class="m shake" d="M${PAD + 2} ${y - 9}l8 8m0-8l-8 8" stroke="${C.warn}" stroke-width="2.4" stroke-linecap="round"/>`)
       const more = t.times > 1 ? `${t.times} times` : ''
       y += s.lines(t.text, PAD + 22, y, width - 2 * PAD - 22 - (more ? 62 : 0), { size: 14, most: 2 }) + 6
       if (more) s.text(more, width - PAD, y - 25, { size: 12.5, fill: C.warn, align: 'right' })
@@ -222,7 +298,7 @@ export const asks = (width: number, list: Ask[], note: string): Picture =>
       if (i > 0) {
         s.add(`<path d="M${PAD} ${y - 25}H${width - PAD}" stroke="${C.line}" stroke-width="1.2"/>`)
       }
-      s.add(`<path d="M${PAD} ${y + 7}v-23h20l-4.5 7.5l4.5 7.5h-20" fill="${a.state === 'working' ? C.green : a.state === 'failed' ? C.pink : C.butter}" stroke="${C.ink}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>`)
+      s.add(`<path${a.state === 'working' ? ' class="m wave"' : ''} d="M${PAD} ${y + 7}v-23h20l-4.5 7.5l4.5 7.5h-20" fill="${a.state === 'working' ? C.green : a.state === 'failed' ? C.pink : C.butter}" stroke="${C.ink}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>`)
       s.text(`${a.number}`, PAD + 7.6, y - 4, { face: 'bold', size: 11, fill: a.state === 'working' ? C.butter : C.ink, align: 'center' })
       pill(s, word, width - PAD - w, y - 17, tone, C.ink, 12)
       y += s.lines(a.text, PAD + 32, y, room - 42 - w, { face: 'bold', size: 14.5, most: 3 })
@@ -251,8 +327,8 @@ export const files = (width: number, list: { name: string; added: number; remove
       const long = room * ((x.added + x.removed) / most)
       const plus = (long * x.added) / Math.max(1, x.added + x.removed)
       s.box(PAD, y + 9, room, 6, C.stone, 3)
-      if (x.removed > 0) s.box(PAD, y + 9, Math.max(6, long), 6, '#dfa27d', 3)
-      if (x.added > 0) s.box(PAD, y + 9, Math.max(6, plus), 6, '#7fa868', 3)
+      if (x.removed > 0) s.box(PAD, y + 9, Math.max(6, long), 6, '#dfa27d', 3, i === 0 ? ' class="m grow"' : '')
+      if (x.added > 0) s.box(PAD, y + 9, Math.max(6, plus), 6, '#7fa868', 3, i === 0 ? ' class="m grow"' : '')
       y += 46
     })
 
@@ -321,7 +397,7 @@ export const ideas = (width: number, pots: { name: string; changed: boolean }[],
     shown.forEach((p, i) => {
       const x = width - PAD - side + 26 + i * 46
       const b = tall - 16
-      s.add(p.changed ? `<g transform="rotate(16 ${x} ${b - 24})">${sprig(x, b - 22, 32, 12, '#d9a06f')}</g>` : i % 2 ? daisy(x, b - 22, 40, 2, 8) : sprig(x, b - 22, 42, i ? -3 : 3))
+      s.add(`<g class="m sway ${['', 'late', 'later'][i]}">${p.changed ? `<g transform="rotate(16 ${x} ${b - 24})">${sprig(x, b - 22, 32, 12, '#d9a06f')}</g>` : i % 2 ? daisy(x, b - 22, 40, 2, 8) : sprig(x, b - 22, 42, i ? -3 : 3)}</g>`)
       s.add(`<path d="M${x - 14} ${b - 24}h28l-4 24h-20z" fill="#d39a73" stroke="${C.dark}" stroke-width="1.3" stroke-linejoin="round"/><rect x="${x - 16}" y="${b - 29}" width="32" height="8" rx="3" fill="#dfae8a" stroke="${C.dark}" stroke-width="1.3"/>`)
     })
 
@@ -340,6 +416,19 @@ export const button = (words: string, look: 'filled' | 'outline' | 'chosen' | 'q
   s.text(words, width / 2, 20.8, { face: 'bold', size, fill: look === 'filled' ? C.card : look === 'quiet' ? C.soft : C.dark, align: 'center' })
 
   return done(s, 32, words)
+}
+
+/** The way back: a flag planted where the panel was. Its colour says how the chat is doing. */
+export const flag = (word: string, mood: string): Picture => {
+  const words = 'Open panel'
+  const width = Math.round(measure('bold', 13, words) + 62)
+  const s = new Sheet(width)
+  const fill = mood === 'stuck' ? C.pink : mood === 'working' ? C.mint : C.butter
+  const pole = width - 18
+  s.add(`<path d="M${pole} 4H6l7 12.5l-7 12.5H${pole}z" fill="${fill}" stroke="${C.ink}" stroke-width="1.6" stroke-linejoin="round"/><path d="M${pole} 2.5V41" stroke="#7fa868" stroke-width="2.6" stroke-linecap="round"/><g class="m sway">${daisy(width - 8, 42, 24, -1, 6.5)}</g>`)
+  s.text(words, 22, 21, { face: 'bold', size: 13 })
+
+  return done(s, 42, `Open the panel. ${word}`)
 }
 
 /** The small card: what a glance needs. */

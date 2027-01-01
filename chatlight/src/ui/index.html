@@ -1,10 +1,12 @@
 <!doctype html>
-<html lang="en" data-theme="dark" data-mode="tucked">
+<html lang="en" data-theme="light" data-mode="tucked">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'">
 <title>Chatlight</title>
 <link rel="stylesheet" href="ui.css">
+<link rel="stylesheet" href="look.css">
+<link rel="stylesheet" href="motion.css">
 </head>
 <body>
 <div id="shade"></div>
@@ -37,12 +39,14 @@
             </defs>
             <rect width="728" height="172" fill="url(#sky)"/>
             <g id="stars"></g>
-            <g id="sun"><circle class="halo" r="62" fill="url(#glow)"/><circle class="disc" r="17"/></g>
+            <g id="sun"><circle class="halo" r="62" fill="url(#glow)"/><g id="rays"></g><circle class="disc" r="19"/></g>
             <g class="cloud one"><path d="M0 14 q2 -10 13 -9 q5 -10 17 -5 q12 -3 14 8 q10 1 9 9 q0 5 -8 5 H6 q-9 -1 -6 -8z"/></g>
             <g class="cloud two"><path d="M0 11 q2 -8 10 -7 q4 -8 13 -4 q10 -2 11 6 q8 1 7 7 q0 4 -6 4 H5 q-7 -1 -5 -6z"/></g>
             <path class="hill far" d="M0 128 Q 90 84 190 112 T 400 102 T 590 110 T 728 94 V172 H0z"/>
             <path class="hill mid" d="M0 146 Q 130 112 270 136 T 520 126 T 728 134 V172 H0z"/>
             <path class="hill near" d="M0 160 Q 180 140 364 154 T 728 150 V172 H0z"/>
+            <path class="trail" d="M20 163 C 150 150 190 126 330 138 S 560 142 704 112"/>
+            <g id="flags"></g>
             <g id="meadow"></g>
           </svg>
           <div id="greeting"><small id="hello"></small><strong id="mood"></strong><span id="light"></span></div>

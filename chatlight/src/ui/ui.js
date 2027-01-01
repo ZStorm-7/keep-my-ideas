@@ -6,7 +6,7 @@ const { vine, sound } = window
 const api = window.chatlight || { act() {}, onState() {}, onMode() {}, onShape() {}, onEarcon() {}, onWeek() {}, onPage() {}, onJumped() {} }
 const WORDS = { 'needs-you': 'Needs you', stuck: 'Stuck', working: 'Working', done: 'Done', idle: 'Idle' }
 const TABS = [['now', 'Garden', 'leaf'], ['light', 'Sunlight', 'sun'], ['journal', 'Journal', 'book']]
-const THEMES = ['dark', 'light', 'system']
+const THEMES = ['light', 'dark', 'system']
 const EASE = 'cubic-bezier(.2, .9, .25, 1)'
 const still = matchMedia('(prefers-reduced-motion: reduce)')
 
@@ -98,6 +98,29 @@ const kept = new Map()
 function keep(key, make) {
   if (!kept.has(key)) kept.set(key, make())
   return kept.get(key)
+}
+
+/** Puts a class on for one motion, starting it over if it is still on. */
+const worn = new WeakMap()
+function wear(node, name, ms) {
+  if (!node) return
+  clearTimeout(worn.get(node)?.[name])
+  node.classList.remove(name)
+  void node.getBoundingClientRect()
+  node.classList.add(name)
+  worn.set(node, { ...worn.get(node), [name]: setTimeout(() => node.classList.remove(name), ms) })
+}
+
+/** A few leaves fly off whatever was pressed. */
+function scatter(host, many = 6) {
+  if (still.matches || !host) return
+  for (let i = 0; i < many; i++) {
+    const seed = el('i', { className: 'seed' })
+    host.append(seed)
+    const turn = (Math.PI * 2 * i) / many + 0.4
+    const far = 26 + (i % 3) * 9
+    seed.animate([{ transform: 'scale(.3)', opacity: 1 }, { transform: `translate(${Math.cos(turn) * far}px, ${Math.sin(turn) * far * 0.7 - 8}px) rotate(${i * 70}deg)`, opacity: 1, offset: 0.55 }, { transform: `translate(${Math.cos(turn) * far * 1.25}px, ${Math.sin(turn) * far * 0.7 + 16}px) rotate(${i * 130}deg)`, opacity: 0 }], { duration: 700 + i * 30, easing: 'cubic-bezier(.2, .7, .4, 1)' }).finished.then(() => seed.remove(), () => seed.remove())
+  }
 }
 
 // ---------- the top bar ----------
@@ -226,6 +249,7 @@ function makeCard(id) {
   })
   part.main.addEventListener('click', e => {
     e.stopPropagation()
+    scatter(part.main, 5)
     const how = part.main.dataset.tend
     if (how) tend(cell.chat, how, part.pot)
     else jumpTo(id)
@@ -241,6 +265,8 @@ function patchCard(cell, c, big) {
   const { bits: part, card } = cell
   if (cell.chat?.state !== c.state) {
     part.pot.replaceChildren(vine.glyph(c.state === 'idle' ? 'working' : c.state, vine.kindOf(c.id)))
+    if (cell.chat) wear(part.pot, 'arrive', 900)
+    if (cell.chat && c.state === 'done') scatter(part.pot, 8)
     if (cell.chat) play(card, [{ boxShadow: '0 0 0 0 var(--tone)' }, { boxShadow: '0 0 0 10px transparent' }], 900, 'ease-out')
   }
   cell.chat = c
@@ -291,6 +317,23 @@ function section(key, title) {
   })
 }
 
+/** Each page ends in a strip of wild flowers, as the panel in a chat does. */
+const wildflowers = page => keep(`wildflowers ${page}`, () => {
+  const row = vine.draw('svg', { class: 'wildflowers', viewBox: '0 0 700 62', preserveAspectRatio: 'xMidYMax meet', 'aria-hidden': 'true' })
+  const leaf = (x, y, turn, long, wide) => vine.draw('path', { class: 'leaf ok', transform: `translate(${x} ${y}) rotate(${turn})`, d: `M0 0Q${long / 2} ${-wide} ${long} 0Q${long / 2} ${wide} 0 0z` })
+  for (let i = 0; i < 20; i++) {
+    const x = 18 + i * 35
+    const tall = 32 + ((i * 7) % 16)
+    const kind = vine.NAMES[(i * 3 + page.length) % vine.NAMES.length]
+    const pairs = i % 3 === 1 ? 4 : 2
+    row.append(vine.draw('path', { class: 'grass', d: `M${x + 17} 62q-1-8-6-14M${x + 17} 62q0-11 2-18M${x + 17} 62q1-7 6-12` }),
+      vine.draw('g', { class: `wave sp-${kind}` }, vine.draw('path', { class: 'stem', d: `M${x} 62Q${x - 2} ${62 - tall / 2} ${x} ${62 - tall}` }),
+        ...Array.from({ length: pairs }, (_, n) => [leaf(x, 52 - n * 8, -36, 11, 3.4), leaf(x, 50 - n * 8, 216, 11, 3.4)]).flat(),
+        vine.draw('g', { transform: `translate(${x} ${62 - tall}) scale(.85)` }, vine.bloom(kind))))
+  }
+  return row
+})
+
 const cards = new Map()
 
 function drawNow() {
@@ -333,7 +376,7 @@ function drawNow() {
     say(empty.querySelector('p'), search ? 'Try another word.' : 'Start a chat in Claude Code, Codex or Gemini CLI and it will sprout here.')
     sections.push(empty)
   }
-  arrange(box, sections)
+  arrange(box, [...sections, wildflowers('now')])
   for (const id of cards.keys()) if (!state.chats.some(c => c.id === id)) cards.delete(id)
 
   // A card that moved glides from where it was; a new one sprouts. Only when something really changed place.
@@ -352,7 +395,7 @@ function drawNow() {
 
 /** One big arc for each limit: the sun crosses the sky as you use it up. */
 function makeArc() {
-  const sun = vine.draw('g', { class: 'orb' }, vine.draw('circle', { class: 'corona', r: 15 }), vine.draw('circle', { class: 'disc', r: 8 }))
+  const sun = vine.draw('g', { class: 'orb' }, vine.draw('g', { transform: 'translate(16 80)' }, ...Array.from({ length: 8 }, (_, i) => vine.draw('ellipse', { class: 'petal', cy: -7.5, rx: 3.4, ry: 5.6, transform: `rotate(${i * 45})` })), vine.draw('circle', { class: 'heart', r: 4.4 })))
   const svg = vine.draw('svg', { viewBox: '0 0 160 92', 'aria-hidden': 'true' },
     vine.draw('path', { class: 'track', d: 'M16 80 A64 64 0 0 1 144 80' }), vine.draw('path', { class: 'fill', pathLength: 100, d: 'M16 80 A64 64 0 0 1 144 80' }),
     vine.draw('path', { class: 'ground', d: 'M4 82 H156' }), sun)
@@ -382,8 +425,10 @@ function drawLight() {
     const svg = vine.draw('svg', { class: 'field', viewBox: '0 0 720 120', role: 'img', 'aria-label': 'Tokens used in each hour of today' })
     const reading = el('span', { className: 'reading' })
     for (let i = 0; i < 24; i++) {
+      const place = i
       const tuft = vine.draw('g', { class: 'tuft', transform: `translate(${15 + i * 30} 104)` }, vine.draw('rect', { class: 'touch', x: -15, y: -104, width: 30, height: 120 }),
         vine.draw('g', { class: 'blades' }, vine.draw('path', { class: 'blade', d: 'M0 0 Q-3 -50 -9 -88 Q3 -55 4 0z' }), vine.draw('path', { class: 'blade back', d: 'M0 0 Q4 -44 10 -70 Q-1 -48 -4 0z' }), vine.draw('path', { class: 'blade mid', d: 'M-3 0 Q-1 -60 1 -100 Q5 -55 4 0z' })))
+      tuft.style.setProperty('--i', place)
       tuft.addEventListener('mouseenter', () => say(reading, `${i % 12 || 12}${i < 12 ? 'am' : 'pm'}  ·  ${count(tuft.tokens || 0)} tokens`))
       svg.append(tuft)
     }
@@ -415,7 +460,7 @@ function drawLight() {
     roll(row.lastChild, p.tokens, count)
     return row
   }))
-  arrange(page, [grid, field, ...(state.byProject.length ? [rows] : [])])
+  arrange(page, [grid, field, ...(state.byProject.length ? [rows] : []), wildflowers('light')])
 }
 
 const KINDS = { 'needs-you': 'needs-you', stuck: 'stuck', done: 'done', limit: 'limit' }
@@ -441,7 +486,7 @@ function drawJournal() {
     say(entry.lastChild, `${span(state.at - f.at)} ago`)
     return entry
   }))
-  arrange(page, [...(report ? [drawWeek()] : []), book, diary])
+  arrange(page, [...(report ? [drawWeek()] : []), book, diary, wildflowers('journal')])
 }
 
 /** Seven stems, one for each day: as tall as the day was busy, in flower if something was picked. */
@@ -495,7 +540,7 @@ function drawWeek() {
 }
 
 // ---------- the scene ----------
-const flowerAt = i => ({ x: 236 + ((i * 97) % 470), y: 150 + ((i * 31) % 15) })
+const flowerAt = i => ({ x: 120 + ((i * 97) % 580), y: 166 + ((i * 5) % 6) })
 
 function drawScene(urgent) {
   const limit = tightest(state)
@@ -507,6 +552,30 @@ function drawScene(urgent) {
   say($('hello'), hour < 5 ? 'Still up' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening')
   say($('mood'), urgent.length ? `${urgent.length} ${urgent.length === 1 ? 'chat needs' : 'chats need'} you` : state.counts.working ? 'Everything is growing' : 'The garden is resting', true)
   say($('light'), !limit ? `${count(state.tokensToday)} tokens today` : `${used}% of ${periodOf(limit)}’s limit used${limit.fillsInMs ? `, all of it in about ${span(limit.fillsInMs)}` : ''}`)
+  // Along the trail, a flag for each chat that is not resting: press one to go to its card.
+  const walk = $('scene').querySelector('.trail')
+  const long = walk.getTotalLength()
+  const out = state.chats.filter(c => c.state !== 'idle').slice(0, 8)
+  arrange($('flags'), out.map((c, i) => {
+    const flag = keep(`flag ${c.id}`, () => {
+      const node = vine.draw('g', { class: 'flag', role: 'button', tabindex: 0 }, vine.draw('path', { class: 'pole', d: 'M0 0V-27' }), vine.draw('path', { class: 'cloth', d: 'M0 -27H21L16.5 -19L21 -11H0z' }), vine.draw('text', { x: 8.5, y: -15.2, 'text-anchor': 'middle' }))
+      const go = () => {
+        sound.play('brush', c.id)
+        showChat(c.id)
+      }
+      node.addEventListener('click', go)
+      node.addEventListener('keydown', e => e.key === 'Enter' && go())
+      node.addEventListener('mouseenter', () => { pointed = state.chats.find(x => x.id === c.id) || null; wings() })
+      node.addEventListener('mouseleave', () => { pointed = null; wings() })
+      return node
+    })
+    const at = walk.getPointAtLength(long * (out.length === 1 ? 0.5 : 0.05 + (0.88 * i) / (out.length - 1)))
+    flag.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`
+    flag.setAttribute('class', `flag ${c.state}`)
+    flag.setAttribute('aria-label', `${c.project}: ${c.why}`)
+    say(flag.lastChild, { 'needs-you': '!', stuck: 'x', working: '...', done: 'ok' }[c.state] || '')
+    return flag
+  }))
   // Every flower picked today is planted in the meadow.
   const today = state.settings.herbarium.filter(f => sameDay(f.at, state.at)).slice(0, 16).reverse()
   arrange($('meadow'), today.map((f, i) => keep(`meadow ${f.id} ${f.at}`, () => {
@@ -514,6 +583,7 @@ function drawScene(urgent) {
     return vine.draw('g', { transform: `translate(${at.x} ${at.y})` }, vine.draw('g', { class: 'bloomer' }, vine.draw('path', { class: 'stem', d: 'M0 0 q-2 -8 0 -15' }), vine.draw('g', { transform: 'translate(0 -17) scale(.8)' }, vine.bloom(vine.kindOf(f.id)))))
   })))
 }
+$('rays').append(...Array.from({ length: 24 }, (_, i) => vine.draw('path', { class: 'ray', transform: `rotate(${i * 15})`, d: `M27 0h${i % 2 ? 4 : 8}` })))
 $('stars').append(...Array.from({ length: 26 }, (_, i) => vine.draw('circle', { cx: (i * 137) % 728, cy: 8 + ((i * 53) % 84), r: i % 4 ? 0.9 : 1.5, class: `star s${i % 3}` })))
 
 // ---------- drawing everything ----------
@@ -577,6 +647,7 @@ function draw() {
   wings()
   const urgent = state.chats.filter(c => c.state === 'needs-you' || c.state === 'stuck')
   document.body.classList.toggle('calm', urgent.length === 0)
+  document.body.classList.toggle('busy', state.counts.working > 0)
   vine.render($('vine'), vine.hanging(state.chats, s.picked), (chat, plant, speed) => (chat ? brush(chat, plant, speed) : ((pointed = null), wings())))
 
   drawBud()
@@ -636,6 +707,7 @@ function pick(next, quiet) {
   play(old, [{ opacity: 1, transform: 'none', visibility: 'visible' }, { opacity: 0, transform: `translateX(${-24 * way}px)`, visibility: 'visible' }], 160, 'ease-in')
   play(pageOf(tab), [{ opacity: 0, transform: `translateX(${34 * way}px)` }, { opacity: 1, transform: 'none' }], 380)
   document.body.classList.toggle('finding', tab === 'now')
+  wear(pageOf(tab), 'turned-to', 1700)
   if (tab === 'journal') api.act('week')
   draw() // first: it may take the number off a tab, which changes its width
 }
@@ -701,6 +773,7 @@ function showTip(target) {
 // ---------- opening, closing and input ----------
 /** One message, one state: the page never guesses whether it is open. */
 function setMode(next) {
+  if (document.body.classList.contains('warming')) document.body.classList.remove('warming', 'opening')
   if (next === mode) return
   const was = mode
   mode = next
@@ -714,10 +787,12 @@ function setMode(next) {
     // The cards come up one after another, once for each opening.
     document.body.classList.add('opening')
     setTimeout(() => document.body.classList.remove('opening'), 900)
+    wear(pageOf(tab), 'turned-to', 1700)
     movePill()
     measure()
   } else if (was === 'panel' && mode === 'bar') sound.play('close')
   else if (was === 'tucked') sound.play('out')
+  if (was === 'tucked') wear($('garden'), 'dropping', 1200)
   if (mode === 'tucked') {
     pointed = null
     $('toast').classList.remove('on')
@@ -755,6 +830,21 @@ $('search').addEventListener('keydown', e => {
   $('search').value = ''
   drawNow()
 })
+
+/** The vines lean away from the cursor as it passes, the near ones more than the far ones. */
+let leaning = 0
+$('garden').addEventListener('pointermove', e => {
+  if (still.matches || leaning) return
+  leaning = requestAnimationFrame(() => {
+    leaning = 0
+    for (const plant of $('vine').children) {
+      const from = plant.offsetLeft + $('vine').getBoundingClientRect().left + plant.offsetWidth / 2 - e.clientX
+      const push = Math.max(0, 1 - Math.abs(from) / 150) * 13
+      plant.style.setProperty('--lean', (Math.abs(from) < 8 ? 0 : from > 0 ? -push : push).toFixed(1))
+    }
+  })
+})
+$('garden').addEventListener('pointerleave', () => { for (const plant of $('vine').children) plant.style.setProperty('--lean', 0) })
 
 $('bar').addEventListener('click', e => {
   const plant = e.target.closest('.plant')
@@ -834,6 +924,20 @@ api.onJumped(({ found, copied, archived }) => {
   if (mode !== 'panel') showChat(wanted)
   toast(archived ? 'That chat is archived. Unarchive it in Claude to open it.' : copied ? 'I couldn’t find its window, so I copied the resume command.' : 'I couldn’t find its window.')
 })
+// The graphics card needs a moment the first time it draws each kind of line. So everything is drawn once right after
+// starting, too faint to see, and the first opening is as smooth as the next.
+setTimeout(() => {
+  if (mode !== 'tucked' || !state) return
+  document.body.classList.add('warming', 'opening')
+  for (const [id] of TABS) wear(pageOf(id), 'turned-to', 1200)
+  wear($('garden'), 'dropping', 1200)
+  const page = pageOf('now')
+  setTimeout(() => { page.scrollTop = 400 }, 500)
+  setTimeout(() => {
+    page.scrollTop = 0
+    document.body.classList.remove('warming', 'opening')
+  }, 1300)
+}, 900)
 // Once things are calm after starting, get the sound ready.
 setTimeout(() => requestIdleCallback(() => sound.on && sound.warm()), 1200)
 api.onShape(({ band, notch, bar, width, height }) => {
