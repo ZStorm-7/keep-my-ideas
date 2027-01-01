@@ -17,7 +17,7 @@ export type Actions = {
   keep: (id: string) => Promise<unknown>
   clear: () => Promise<unknown>
   refresh: () => Promise<unknown>
-  seat: (to: 'side' | 'full' | 'small') => Promise<unknown>
+  seat: (to: 'side' | 'full') => Promise<unknown>
   hide: () => Promise<unknown>
   grow: (on: boolean) => Promise<unknown>
   compare: () => Promise<unknown>
@@ -488,7 +488,6 @@ export function draw(
         <Box borderStyle="round" borderColor={C.stone} backgroundColor={C.stone}>
           {press('seat-full', 'Full', placement === 'full' ? 'chosen' : 'quiet', () => act.seat('full'))}
           {press('seat-side', 'Side', placement === 'full' || placement === 'widget' ? 'quiet' : 'chosen', () => act.seat('side'))}
-          {press('seat-small', 'Small', placement === 'widget' ? 'chosen' : 'quiet', () => act.seat('small'))}
           {press('seat-hide', 'Hide', 'quiet', act.hide)}
         </Box>
       </Box>
@@ -497,6 +496,7 @@ export function draw(
     const all = Math.max(240, Math.min(1400, Math.round((e.props.bodyColumns - 2) * 8)))
     const title = latest ? latest.text : 'Ask for something, and this panel will follow it'
 
+    // The app's own minimize button makes the panel a small card; the panel itself no longer offers that.
     if (placement === 'widget') {
       return (
         <Box flexDirection="column" backgroundColor={sheet.glanceFill(mood)} minHeight={e.props.scroll?.bodyRows}>

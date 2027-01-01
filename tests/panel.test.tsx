@@ -449,7 +449,7 @@ test('a story is read from the chat so far', () => {
   expect(b.doing.main!.marks).toBe('++x')
 })
 
-test('full screen, small and off the screen, chosen in the panel', async ($, on) => {
+test('full screen, beside the chat and off the screen, chosen in the panel', async ($, on) => {
   const state = engine(on)
   mock.store(on, {})
   on('session.id', () => ({ value: 'mine' }))
@@ -457,10 +457,11 @@ test('full screen, small and off the screen, chosen in the panel', async ($, on)
   await $.command.run({ command: 'ideas-panel', args: '' } as never)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   await ui.press({ key: 'seat-full' })
-  await ui.press({ key: 'seat-small' })
+  await ui.press({ key: 'seat-side' })
+  expect(await ui.find({ key: 'seat-small' })).toBe(undefined)
   // Versions before the whole-window seat open it beside the chat instead.
   expect(['full', 'side']).toContain(state.seats.at(-2)!)
-  expect(state.seats.at(-1)).toBe('widget')
+  expect(state.seats.at(-1)).toBe('side')
   // the app drops a seat asked for under an id it already has, so each change of seat must come under the other one
   expect(state.ids.at(-1)).not.toBe(state.ids.at(-2)!)
   expect(state.ids.at(-2)).not.toBe(state.ids.at(-3)!)

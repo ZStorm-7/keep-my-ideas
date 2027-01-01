@@ -135,7 +135,7 @@ Every Claude Code chat has its own panel, about that chat and nothing else. Open
 - **Your ideas:** the files you protect as potted plants. A changed idea moves to the top, with **Restore mine** and **Keep new**.
 - **Your other chats**, briefly, and under **More** every step, tokens by model and skills.
 
-**Size.** Buttons at its top make it fill the window, sit beside the chat, shrink to a small card, or leave the screen. Hidden, it stays hidden in that chat, and an **Open panel** bar above the message box brings it back in one press (so does `/ideas-panel`). **Leafy window** hangs vines behind the whole Claude window, chat included, until you press it again. It takes the place of any other look a plugin has set.
+**Size.** Buttons at its top make it fill the window, sit beside the chat, or leave the screen. Hidden, it stays hidden in that chat, and an **Open panel** bar above the message box brings it back in one press (so does `/ideas-panel`). **Leafy window** hangs vines behind the whole Claude window, chat included, until you press it again. It takes the place of any other look a plugin has set.
 
 - **Before and after:** screenshots of your page around UI changes. Turn it on with `/ideas-shot index.html` or `/ideas-shot http://localhost:3000` (`/ideas-shot off` to stop). Needs Chrome, Chromium or Edge. Pictures stay in `.keep-my-ideas/shots/` and can show anything on the page.
 - **Codex:** token counts and limits from the last 7 days, read from Codex's local logs. Not yet tried against a real Codex install.

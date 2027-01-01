@@ -7,7 +7,7 @@ import { draw, wayBack } from './view'
 import type { Board, IdeaChange, Limit, Live } from '../types'
 
 // The desktop app reads the seat asked for only when it first sees a panel, and drops it for an id it already knows. So a
-// change of seat goes to the other id, which is new to it: under one id, Small came back as Side.
+// change of seat goes to the other id, which is new to it.
 const PANE = 'skill-receipt'
 const OTHER = 'skill-receipt-2'
 const COMMAND = 'ideas-panel'
@@ -319,17 +319,17 @@ async function tick($: EngineInterface) {
 
 const wantsPanel = async ($: EngineInterface) => (await $.store.get('everySession').catch(() => true)) !== false
 
-/** Where the panel sits: beside the chat, over the whole window, or as a small card. Off the screen is `hide`. */
-type Seat = 'side' | 'full' | 'small'
+/** Where the panel sits: beside the chat or over the whole window. Off the screen is `hide`. */
+type Seat = 'side' | 'full'
 
 async function seat($: EngineInterface, to: Seat) {
-  // Leaving the whole window or the small card for the side needs a fresh start: a seat is only asked for as it opens.
+  // Leaving the whole window for the side needs a fresh start: a seat is only asked for as it opens.
   const from = (await read($, board)).pane
   const pane = from === PANE ? OTHER : PANE
   await $.ui.close({ id: from }).catch(() => {})
   await change($, now => ({ ...now, hidden: false, pane }))
   // 'full' is newer than some versions' types; those that do not know it open the panel beside the chat.
-  const placement = (to === 'full' ? 'full' : 'widget') as 'widget'
+  const placement = 'full' as 'widget'
   const opened = await $.ui.open({ id: pane, title: TITLE, ...(to === 'side' ? {} : { placement }) })
   await change($, now => ({ ...now, placed: opened.isPlaced }))
   if (!opened.isPlaced) $.ui.toast(short(`The panel could not open here. ${opened.reason}`, 200))
@@ -446,7 +446,7 @@ export const register: Register = on => {
       return { text: asked === 'auto on' ? 'The panel will open when a skill runs.' : 'The panel will only open when you ask.' }
     }
     await change($, now => ({ ...now, hidden: false }))
-    if (asked === 'full' || asked === 'small' || asked === 'side') {
+    if (asked === 'full' || asked === 'side') {
       await seat($, asked)
 
       return { text: asked === 'full' ? 'The panel fills the window. Press Escape to come back.' : 'Panel moved.' }
