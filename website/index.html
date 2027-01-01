@@ -7,6 +7,7 @@
 <meta name="description" content="A free, open source strip and panel for Claude Code, Codex and Gemini CLI chats, and a skill that notices when an agent changes your ideas.">
 <meta name="theme-color" content="#f3f5e9">
 <script src="theme.js"></script>
+<script src="garden.js" defer></script>
 <meta property="og:title" content="Sprigwatch">
 <meta property="og:description" content="See every AI chat at a glance, and get your ideas back when an agent changes them.">
 <meta property="og:image" content="img/garden.png">
@@ -16,9 +17,10 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
+<div class="progress" aria-hidden="true"><i></i></div>
 <header>
   <div class="wrap bar">
-    <a class="logo" href="#top"><img src="img/icon.png" alt="" width="32" height="32">Sprigwatch</a>
+    <a class="logo" href="#top">Sprigwatch</a>
     <nav aria-label="Sections">
       <a href="#chatlight">Top bar</a>
       <a href="#panel">Panel</a>
@@ -34,6 +36,21 @@
 
 <main id="main">
 <section class="hero" id="top">
+  <div class="sky" aria-hidden="true">
+    <div class="sun"><i></i></div>
+    <div class="cloud one"></div><div class="cloud two"></div><div class="cloud three"></div>
+    <div class="specks" data-specks="34"></div>
+    <div class="hills">
+      <svg viewBox="0 0 1440 260" preserveAspectRatio="none">
+        <path class="h1" data-depth="0.10" d="M0 120Q220 30 470 104T960 92T1440 70V260H0z"/>
+        <path class="h2" data-depth="0.05" d="M0 170Q300 90 640 158T1440 132V260H0z"/>
+        <path class="h3" d="M0 214Q360 150 760 206T1440 190V260H0z"/>
+        <path class="trail" d="M120 250C340 190 560 232 760 196S1100 170 1320 120"/>
+      </svg>
+    </div>
+    <div class="side-plants left" data-plants="left"></div>
+    <div class="side-plants right" data-plants="right"></div>
+  </div>
   <div class="wrap center">
     <p class="badge enter">Works with Claude Code, Codex, Gemini CLI and more</p>
     <h1 class="enter">A garden for your <span>AI chats</span></h1>
@@ -81,7 +98,15 @@
   </div>
 </section>
 
-<section id="panel">
+<section id="grow" class="meadow">
+  <div class="wrap">
+    <h2>Your garden grows as you finish things</h2>
+    <p class="lead">Harvest a finished chat for XP. Each level costs a little more than the last.</p>
+    <ol class="growth"><li data-stage="0"><div class="pot" data-grow="0" aria-hidden="true"></div><h3>Seed</h3><p class="level">Level 1</p><p>Your first harvest.</p></li><li data-stage="1"><div class="pot" data-grow="1" aria-hidden="true"></div><h3>Sprout</h3><p class="level">Level 10</p><p>A habit takes root.</p></li><li data-stage="2"><div class="pot" data-grow="2" aria-hidden="true"></div><h3>Sapling</h3><p class="level">Level 25</p><p>Streaks add up.</p></li><li data-stage="3"><div class="pot" data-grow="3" aria-hidden="true"></div><h3>Bloom</h3><p class="level">Level 45</p><p>Projects in flower.</p></li><li data-stage="4"><div class="pot" data-grow="4" aria-hidden="true"></div><h3>Grove</h3><p class="level">Level 70</p><p>A whole garden.</p></li><li data-stage="5"><div class="pot" data-grow="5" aria-hidden="true"></div><h3>Old Oak</h3><p class="level">Level 100</p><p>Go to seed and begin again, 10% richer.</p></li></ol>
+  </div>
+</section>
+
+<section id="panel" class="pattern">
   <div class="wrap">
     <h2>A panel for each chat</h2>
     <p class="lead">Inside Claude Code, every chat gets its own panel. Codex, Gemini CLI and the rest get Chatlight's side panel at the edge of your screen, with the same Restore mine button.</p>
@@ -127,7 +152,7 @@
   </div>
 </section>
 
-<section id="works">
+<section id="works" class="pattern">
   <div class="wrap">
     <h2>Works with the tools you use</h2>
     <div class="scroll" tabindex="0" role="region" aria-label="Support by tool">
@@ -150,7 +175,7 @@
   </div>
 </section>
 
-<section id="commands">
+<section id="commands" class="meadow">
   <div class="wrap">
     <h2>Every command, sorted</h2>
     <div class="tabs" role="tablist" aria-label="Command groups"><button type="button" role="tab" id="tab-start" aria-controls="pane-start" aria-selected="true">Start</button><button type="button" role="tab" id="tab-claude" aria-controls="pane-claude" aria-selected="false">Claude Code</button><button type="button" role="tab" id="tab-other" aria-controls="pane-other" aria-selected="false">Codex, Gemini and others</button><button type="button" role="tab" id="tab-mine" aria-controls="pane-mine" aria-selected="false">Your ideas</button><button type="button" role="tab" id="tab-remove" aria-controls="pane-remove" aria-selected="false">Remove</button></div>
@@ -188,7 +213,7 @@ If you cannot run commands, give me the steps one at a time and wait for me afte
   </div>
 </section>
 
-<section id="faq">
+<section id="faq" class="pattern">
   <div class="wrap narrow">
     <h2>Questions</h2>
     <details><summary>Is the panel available in Codex and other AI tools?</summary><p>Yes, as Chatlight's side panel. Only Claude Code lets a panel live inside its own window, so for other tools it docks at the edge of your screen. It shows the chat's state, steps, files and usage, and your protected ideas with Restore mine and Keep new. It needs Python 3 for the ideas.</p></details><details><summary>Does it work with ChatGPT or Claude in a web browser?</summary><p>Not for watching chats. Chatlight reads the logs that coding tools keep on your computer, and web chats keep theirs online. The prompt above still helps a web chat walk you through setup.</p></details><details><summary>Does it work on Windows?</summary><p>Chatlight and the idea checker run on Windows, as a beta. Their tests run on Windows on every change, but no person has tried it on a Windows computer yet. Jumping to a terminal window is not available there.</p></details><details><summary>Where do my chats go?</summary><p>Nowhere. Everything is read on your computer.</p></details><details><summary>Is it free?</summary><p>Yes. It is open source under the MIT license.</p></details>
@@ -203,7 +228,8 @@ If you cannot run commands, give me the steps one at a time and wait for me afte
   </div>
 </section>
 
-<section id="install">
+<section id="install" class="night">
+  <div class="specks" data-specks="26" aria-hidden="true"></div>
   <div class="wrap">
     <h2>Install in one command</h2>
     <p class="lead">You get Chatlight, the panel if Claude Code is installed, and a connection to Cursor, Copilot or OpenCode if you have them. Run it again to update.</p>
@@ -215,6 +241,7 @@ If you cannot run commands, give me the steps one at a time and wait for me afte
 </main>
 
 <footer>
+  <div class="bed" data-bed aria-hidden="true"></div>
   <div class="wrap bar">
     <p>Sprigwatch is free and open source. Not made or endorsed by Anthropic, OpenAI or Google.</p>
     <p><a href="https://github.com/ZStorm-7/sprigwatch">Source code</a> <a href="https://github.com/ZStorm-7/sprigwatch/issues">Report a problem</a> <a href="https://github.com/ZStorm-7/sprigwatch/blob/main/LICENSE">MIT license</a></p>
