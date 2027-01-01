@@ -80,7 +80,6 @@
 .total { font-family: 'Shantell Sans'; font-size: 13.5px; } .total b { font-size: 21px; font-weight: 800; letter-spacing: -.01em; } .blade { stroke-width: 1; } .blade.mid { fill: #c9dba0; } .current .blade.mid { fill: #f2c14e; } .bare .blade { stroke: none; } .field .ground { stroke: var(--pen); } .field text { font: 11px 'Shantell Sans'; }
 .row span { font-weight: 650; } .row b { font: 600 12.5px 'Shantell Sans'; } .row .track { height: 10px; background: var(--under); } .row i { background: var(--over); }
 .week { background: var(--butter); } .story { color: var(--text); } .facts dd { font-weight: 800; letter-spacing: 0; } .facts dt, .bed small { color: var(--dim); } .bed b { font: 700 12.5px 'Shantell Sans'; } .bed .soil { stroke: var(--pen); opacity: .35; }
-.album strong { font-weight: 750; font-size: 12.5px; } .album small, .diary small { font: 11.5px 'Shantell Sans'; } .pressed { --pen: #4b5a3c; } .pressed .stem { stroke: #4b5a3c; } .pressed .leaf.ok { fill: #a9bd8b; } .diary i { box-shadow: inset 0 0 0 1px var(--pen); } .diary li::before { background: var(--pen); opacity: .3; } .diary strong { font-weight: 750; }
 
 #toast { background: var(--green); color: var(--on-green); font-weight: 650; border-radius: 13px; } #tip { background: var(--green); color: var(--on-green); font-weight: 650; border-radius: 9px; }
 #climber .rail { stroke: var(--line); } #climber .grown { stroke: var(--pen); }

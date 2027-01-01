@@ -356,3 +356,46 @@ test('a request to close the column counts once, only while it is fresh, and pre
   assert.equal(fs.existsSync(path.join(dir, 'close-column')), false)
   assert.match(column.SCRIPT.join(' '), /frontmost is true is "Claude" then keystroke "\\\\" using command down/)
 })
+
+test('harvesting earns XP, meets daily goals once, levels up, and undo takes it all back', () => {
+  const xp = require('../src/core/xp')
+  const noon = new Date(2027, 0, 1, 12).getTime()
+  const settings = { xp: 0, herbarium: [] }
+  const chat = (id, project, worked, failed = 0) => ({ id, project, title: id, worked, failed })
+  const one = xp.harvest(settings, chat('a', 'shop', 100), noon)
+  assert.deepEqual([one.gain, one.goals.length, one.level], [80, 1, 1]) // 10 + 40 capped + 10 clean, and the clean goal
+  const two = xp.harvest(settings, chat('b', 'site', 5, 2), noon + 1000)
+  assert.deepEqual([two.gain, two.levelUp, two.level], [35, true, 2]) // 15, and the two-projects goal
+  const three = xp.harvest(settings, chat('c', 'shop', 0), noon + 2000)
+  assert.deepEqual([three.gain, three.goals], [40, ['Harvest 3 flowers']])
+  assert.equal(settings.xp, 155)
+  assert.deepEqual(xp.standing(settings, noon + 3000).ranking.map(r => r.project), ['shop', 'site'])
+  xp.undo(settings, 'c')
+  assert.equal(settings.xp, 115)
+  assert.equal(xp.standing(settings, noon + 3000).goals.find(g => g.name === 'Harvest 3 flowers').done, false)
+})
+
+test('a streak counts days in a row, ranks follow levels, and old pressed flowers carry over', () => {
+  const xp = require('../src/core/xp')
+  const noon = d => new Date(2027, 0, d, 12).getTime()
+  assert.equal(xp.streak([{ at: noon(1) }, { at: noon(2) }, { at: noon(3) }], noon(4)), 3)
+  assert.equal(xp.streak([{ at: noon(1) }], noon(4)), 0)
+  assert.deepEqual([1, 3, 7, 40].map(xp.rank), ['Seed', 'Sprout', 'Bloom', 'Old Oak'])
+  assert.deepEqual([1, 2, 3, 10].map(xp.cost), [100, 150, 225, 3844])
+  const settings = { xp: null, herbarium: [{ id: 'a', at: noon(1), project: 'p', worked: 12 }] }
+  xp.carryOver(settings)
+  assert.deepEqual([settings.xp, settings.herbarium[0].xp], [22, 22])
+})
+
+test('a garden goes to seed only from level 10, and each generation earns a tenth more', () => {
+  const xp = require('../src/core/xp')
+  const noon = new Date(2027, 0, 1, 12).getTime()
+  const settings = { xp: 7000, seeds: 0, herbarium: [] }
+  assert.equal(xp.goToSeed(settings), false)
+  settings.xp = 7600
+  assert.equal(xp.standing(settings, noon).canSeed, true)
+  assert.equal(xp.goToSeed(settings), true)
+  assert.deepEqual([settings.xp, settings.seeds, xp.level(settings.xp).level, xp.standing(settings, noon).boost], [0, 1, 1, 10])
+  assert.equal(xp.harvest(settings, { id: 'a', project: 'p', title: 't', worked: 30, failed: 0 }, noon).gain, 55 + 20) // 50 and a tenth, plus the clean goal
+  assert.equal(xp.boost(50), 2)
+})

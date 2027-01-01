@@ -3,7 +3,7 @@
 // scrolling, hovering, focus and motion are left alone. Text goes in with textContent only, never as HTML.
 const $ = id => document.getElementById(id)
 const { vine, sound } = window
-const api = window.chatlight || { act() {}, onState() {}, onMode() {}, onShape() {}, onEarcon() {}, onWeek() {}, onPage() {}, onJumped() {} }
+const api = window.chatlight || { act() {}, onXp() {}, onSeeded() {}, onState() {}, onMode() {}, onShape() {}, onEarcon() {}, onWeek() {}, onPage() {}, onJumped() {} }
 const WORDS = { 'needs-you': 'Needs you', stuck: 'Stuck', working: 'Working', done: 'Done', idle: 'Idle' }
 const TABS = [['now', 'Garden', 'leaf'], ['light', 'Sunlight', 'sun'], ['journal', 'Journal', 'book']]
 const THEMES = ['light', 'dark', 'system']
@@ -143,7 +143,6 @@ const usedOf = l => Math.max(0, Math.min(100, Math.round(l.percent)))
 function wings() {
   const head = headline(state)
   const limit = tightest(state)
-  const picked = state.settings.herbarium.filter(f => sameDay(f.at, state.at)).length
   const [pulse, line] = $('say').children
   pulse.className = `pulse ${pointed ? pointed.state : head.tone}`
   line.classList.toggle('secret', Boolean(pointed))
@@ -153,7 +152,7 @@ function wings() {
   const words = aside.querySelector('.line')
   words.classList.toggle('secret', Boolean(pointed))
   say(words, pointed ? pointed.why : limit ? `${usedOf(limit)}% used` : '', true)
-  say($('basket'), !pointed && picked ? `✿ ${picked}` : '', true)
+  say($('basket'), !pointed && (state.standing?.xp || state.standing?.seeds) ? `${state.standing.seeds ? `✦${state.standing.seeds} ` : ''}Lv ${state.standing.level}` : '', true)
   if (limit) {
     const turn = Math.PI * (usedOf(limit) / 100) // rises on the left, sets on the right
     $('sundial').querySelector('circle').style.transform = `translate(${15 - 12 * Math.cos(turn)}px, ${16 - 12 * Math.sin(turn)}px)`
@@ -184,6 +183,8 @@ function sprinkle(host, kind, many) {
   }
 }
 
+let lastPicked = ''
+
 /** The garden's own mechanic, from the vine or from a card. */
 function tend(chat, how, host) {
   if (how === 'water') {
@@ -194,12 +195,12 @@ function tend(chat, how, host) {
     return
   }
   sound.play('pick')
+  lastPicked = chat.id
   sprinkle(host, 'petal', 7)
   const plant = [...$('vine').children].find(n => n.dataset.chat === chat.id)
   play(plant?.firstChild, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(-34px) scale(1.3) rotate(30deg)', opacity: 0 }], 420, 'cubic-bezier(.3, 0, .2, 1)', { fill: 'forwards' })
   play($('basket'), [{ transform: 'scale(1)' }, { transform: 'scale(1.5)' }, { transform: 'scale(1)' }], 460, EASE, { delay: 320 })
   setTimeout(() => api.act('pick', chat.id), still.matches ? 0 : 380)
-  toast('Picked and pressed into your journal.', () => api.act('unpick', chat.id))
 }
 
 /** Brings the chat's own window forward. The answer comes back through onJumped. */
@@ -465,20 +466,65 @@ function drawLight() {
 }
 
 const KINDS = { 'needs-you': 'needs-you', stuck: 'stuck', done: 'done', limit: 'limit' }
-/** A pressed flower is the one its chat had on the vine. */
-const pressed = f => vine.draw('svg', { viewBox: '0 0 56 72', class: 'pressed', 'aria-hidden': 'true' },
-  vine.draw('path', { class: 'stem', d: 'M28 30 Q 24 48 29 68' }), vine.draw('path', { class: 'leaf ok', d: 'M27 50 q-13 -2 -14 -11 q13 0 14 11z' }), vine.draw('path', { class: 'leaf ok', d: 'M27 57 q12 -1 15 -9 q-13 -1 -15 9z' }),
-  vine.draw('g', { class: 'head', transform: 'translate(28 22) scale(1.5)' }, vine.bloom(vine.kindOf(f.id))))
+/** Going to seed cannot be undone, so it takes a second press within a few seconds. */
+let sowing = null
+function sow(e) {
+  const button = e.currentTarget
+  if (sowing) {
+    clearTimeout(sowing)
+    sowing = null
+    return api.act('go-to-seed')
+  }
+  sound.play('tap')
+  button.textContent = 'Press again to scatter your seeds'
+  sowing = setTimeout(() => {
+    sowing = null
+    button.textContent = 'Go to seed'
+  }, 5000)
+}
+
+/** Your rank, the day's goals and which projects earned the most this week. */
+function drawRank() {
+  const tile = keep('rank', () =>
+    el('div', { className: 'tile rank' },
+      el('div', { className: 'heading' }, el('span', { textContent: 'Your garden rank' }), el('b')),
+      el('p', { className: 'title' }, el('strong'), el('span')),
+      el('progress', { max: 1, value: 0 }),
+      el('p', { className: 'hint next' }),
+      el('div', { className: 'seeding' }, el('p', { className: 'hint' }), el('button', { type: 'button', className: 'action', onclick: sow })),
+      el('h3', { textContent: 'Today’s goals' }), el('ul', { className: 'goals' }),
+      el('h3', { textContent: 'Top projects this week' }), el('ol', { className: 'ranking' }),
+      el('p', { className: 'hint none', textContent: 'Finished chats bloom. Harvest one from the vine or its card to earn XP.' })))
+  const t = state.standing
+  if (!t) return tile
+  roll(tile.querySelector('.heading b'), t.xp, n => `${Math.round(n)} XP`)
+  say(tile.querySelector('.title strong'), `Level ${t.level} · ${t.rank}${t.seeds ? ` · Generation ${t.seeds + 1}` : ''}`, true)
+  say(tile.querySelector('.title span'), [t.boost ? `+${t.boost}% XP` : '', t.streak > 1 ? `${t.streak} day streak` : ''].filter(Boolean).join(' · '))
+  const bar = tile.querySelector('progress')
+  bar.max = t.need
+  bar.value = t.into
+  const seeding = tile.querySelector('.seeding')
+  const button = seeding.querySelector('button')
+  button.hidden = !t.canSeed
+  if (!sowing) say(button, 'Go to seed')
+  say(seeding.querySelector('p'), t.canSeed ? `Your garden is ready to go to seed: back to level 1, and ${Math.min(100, t.boost + 10)}% more XP from every harvest, for good.` : `At level ${t.seedAt} your garden can go to seed: a fresh start at level 1 that earns 10% more, for good.`)
+  say(tile.querySelector('.next'), `${t.need - t.into} XP to level ${t.level + 1}${t.next ? `. ${t.next.rank} at level ${t.next.level}.` : '.'}`)
+  arrange(tile.querySelector('.goals'), t.goals.map(g => {
+    const row = keep(`goal ${g.name}`, () => el('li', {}, el('i'), el('span', { textContent: g.name }), el('small', { textContent: `+${g.xp}` })))
+    row.classList.toggle('met', g.done)
+    return row
+  }))
+  arrange(tile.querySelector('.ranking'), t.ranking.map(r => {
+    const row = keep(`ranked ${r.project}`, () => el('li', {}, el('span', { textContent: r.project }), el('small')))
+    say(row.lastChild, `${r.xp} XP`)
+    return row
+  }))
+  tile.querySelector('.none').hidden = t.ranking.length > 0
+  return tile
+}
 
 function drawJournal() {
   const page = $('page-journal')
-  const book = keep('book', () => el('div', { className: 'tile' }, el('div', { className: 'heading' }, el('span', { textContent: 'Pressed flowers' }), el('b')), el('ul', { className: 'album' }), el('p', { className: 'hint', textContent: 'Finished chats bloom. Pick one from the vine or its card and it is pressed here.' })))
-  const flowers = state.settings.herbarium.slice(0, 24)
-  roll(book.querySelector('b'), state.settings.herbarium.length, n => `${Math.round(n)}`)
-  book.querySelector('.hint').hidden = flowers.length > 0
-  arrange(book.querySelector('.album'), flowers.map(f => keep(`flower ${f.id} ${f.at}`, () =>
-    el('li', {}, pressed(f), el('strong', { textContent: f.project }), el('p', { className: 'secret', textContent: f.title }), el('small', { textContent: new Date(f.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) })))))
-
   const diary = keep('diary', () => el('div', { className: 'tile' }, el('div', { className: 'heading' }, el('span', { textContent: 'While you were away' })), el('ol', { className: 'diary' }), el('p', { className: 'hint', textContent: 'Nothing has changed since Chatlight started.' })))
   const feed = state.feed || []
   diary.querySelector('.hint').hidden = feed.length > 0
@@ -487,7 +533,7 @@ function drawJournal() {
     say(entry.lastChild, `${span(state.at - f.at)} ago`)
     return entry
   }))
-  arrange(page, [...(report ? [drawWeek()] : []), book, diary, wildflowers('journal')])
+  arrange(page, [drawRank(), ...(report ? [drawWeek()] : []), diary, wildflowers('journal')])
 }
 
 /** Seven stems, one for each day: as tall as the day was busy, in flower if something was picked. */
@@ -922,6 +968,20 @@ api.onMode(setMode)
 api.onEarcon(kind => sound.play(kind))
 api.onWeek(week => { report = week; if (state) { drawJournal(); measure() } })
 api.onPage(name => { if (state && name !== tab) pick(name, true) })
+/** What a harvest earned, with a way back. A new level gets a cheer. */
+api.onSeeded(({ seeds, boost }) => {
+  sound.play('done')
+  scatter($('basket'), 16)
+  toast(`Your garden went to seed. Generation ${seeds + 1} is sprouting, with ${boost}% more XP.`)
+})
+api.onXp(({ gain, goals, level, rank, levelUp }) => {
+  const id = lastPicked
+  if (levelUp) {
+    sound.play('done')
+    scatter($('basket'), 12)
+  }
+  toast(`+${gain} XP${goals.length ? `, goal met: ${goals.join(' and ')}` : ''}${levelUp ? `. Level ${level}, ${rank}!` : ''}`, () => api.act('unpick', id))
+})
 api.onJumped(({ found, copied, archived }) => {
   if (found) return
   if (mode !== 'panel') showChat(wanted)

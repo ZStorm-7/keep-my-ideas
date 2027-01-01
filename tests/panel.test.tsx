@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-import { EMPTY, describe, goalsFrom, grouped, redact, short, storyFrom, wordDiff } from '../hooks/panel'
+import { holder, EMPTY, describe, goalsFrom, grouped, redact, short, storyFrom, wordDiff } from '../hooks/panel'
 import { measure, wrap } from '../hooks/ink'
 import * as sheet from '../hooks/sheet'
 import { backdrop, SHADES } from '../hooks/look'
@@ -519,4 +519,17 @@ test('pictures stay small enough to send, and words the fonts lack still show', 
   expect(sheet.asks(400, many.slice(0, 1), '').source).toMatch(/日本語/)
   expect(wrap('sans', 14, long, 200, 2).length).toBe(2)
   expect(wrap('sans', 14, long, 200, 2).every(line => measure('sans', 14, line) <= 200)).toBe(true)
+})
+
+test('a press puts the person back where they were, unless they have scrolled on', () => {
+  const place = holder()
+  expect(place.press()).toBe(null) // at the top there is nowhere to go back to
+  place.scrolled(40)
+  const mark = place.press()!
+  place.scrolled(0) // thrown to the top by the redraw
+  expect([mark.row, place.stillWanted(mark)]).toEqual([40, true])
+  place.scrolled(12) // they moved somewhere else themselves
+  expect(place.stillWanted(mark)).toBe(false)
+  place.forget()
+  expect(place.press()).toBe(null)
 })

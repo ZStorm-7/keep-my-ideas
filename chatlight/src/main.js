@@ -15,6 +15,7 @@ const { report, dayOf } = require('./core/week')
 const autohide = require('./core/autohide')
 const dock = require('./core/dock')
 const column = require('./core/column')
+const xp = require('./core/xp')
 
 const DEMO = process.argv.includes('--demo')
 const BAR = { width: 660, height: 74 } // the vines, below the menu bar band the strip covers
@@ -25,7 +26,7 @@ const THEMES = ['light', 'dark', 'system']
 let win, tray, last
 let side // the panel docked at the edge, when it is wanted
 const feed = [] // what changed since the strip started, newest first
-const defaults = { notify: true, sound: true, sfx: true, privacy: false, pinned: [], muted: [], snoozeUntil: 0, autoStart: false, autoHide: true, peek: false, bud: true, weekNote: 0, theme: 'light', look: 0, picked: {}, herbarium: [], away: {}, dock: false, dockFolded: false, dockWide: false, closeColumn: false }
+const defaults = { notify: true, sound: true, sfx: true, privacy: false, pinned: [], muted: [], snoozeUntil: 0, autoStart: false, autoHide: true, peek: false, bud: true, weekNote: 0, theme: 'light', look: 0, picked: {}, herbarium: [], xp: null, seeds: 0, away: {}, dock: false, dockFolded: false, dockWide: false, closeColumn: false }
 let settings = { ...defaults }
 let firstStart = false
 
@@ -185,7 +186,7 @@ async function look() {
   }
   last = next
   greetTheWeek(now)
-  send('state', { ...next, settings, keepOpen })
+  send('state', { ...next, settings, keepOpen, standing: xp.standing(settings, now) })
   tellSide()
   tray?.setToolTip(`Chatlight: ${next.counts.needsYou} need you, ${next.counts.stuck} stuck, ${next.counts.working} working`)
 }
@@ -369,7 +370,7 @@ function act(name, value) {
     memo.peekUntil = 0 // opened from the keyboard and folded again: nothing holds it any more
     if (!value && keepOpen) {
       keepOpen = false // folding it by hand ends "Keep open", or the bar would never go
-      send('state', { ...last, settings, keepOpen })
+      send('state', { ...last, settings, keepOpen, standing: xp.standing(settings, Date.now()) })
     }
     return setMode(value ? 'panel' : 'bar')
   }
@@ -395,7 +396,7 @@ function act(name, value) {
   if (name === 'dismiss') {
     // Closing also ends "Keep open". With tucking turned off, only the panel folds.
     keepOpen = false
-    send('state', { ...last, settings, keepOpen })
+    send('state', { ...last, settings, keepOpen, standing: xp.standing(settings, Date.now()) })
     return setMode(settings.autoHide ? 'tucked' : 'bar')
   }
   if (name === 'toggle' && ['notify', 'sound', 'sfx', 'privacy', 'autoStart', 'autoHide', 'peek', 'bud', 'dock', 'dockFolded', 'dockWide', 'closeColumn'].includes(value)) {
@@ -424,7 +425,7 @@ function act(name, value) {
   // Picking a finished chat's flower clears it from the vine until it does something new.
   if (name === 'pick' && chat?.state === 'done') {
     settings.picked[chat.id] = { turn: chat.turn, at: Date.now() }
-    settings.herbarium = [{ id: chat.id, at: Date.now(), project: chat.project, title: chat.title, worked: chat.worked }, ...settings.herbarium].slice(0, 120)
+    send('xp', xp.harvest(settings, chat, Date.now()))
   }
   if (name === 'away' && chat) {
     settings.away[chat.id] = { turn: chat.turn || 0, at: Date.now() }
@@ -436,19 +437,20 @@ function act(name, value) {
   }
   if (name === 'unpick' && settings.picked[value]) {
     delete settings.picked[value]
-    const newest = settings.herbarium.findIndex(f => f.id === value)
-    if (newest >= 0) settings.herbarium.splice(newest, 1)
+    xp.undo(settings, value)
   }
+  if (name === 'go-to-seed' && xp.goToSeed(settings)) send('seeded', { seeds: settings.seeds, boost: Math.round((xp.boost(settings.seeds) - 1) * 100) })
   if (name === 'copy-summary' && last) clipboard.writeText(settings.privacy ? 'Hide chat text is on.' : summary(last))
   save()
   if (tray) menu()
-  send('state', { ...last, settings, keepOpen })
+  send('state', { ...last, settings, keepOpen, standing: xp.standing(settings, Date.now()) })
   tellSide()
 }
 
 app.whenReady().then(() => {
   if (!app.requestSingleInstanceLock()) return app.quit()
   load()
+  xp.carryOver(settings)
   for (const [id, one] of Object.entries(settings.away)) if (Date.now() - one.at > 15 * 86_400_000) delete settings.away[id]
   // Old picks are of no use after two days.
   for (const [id, pick] of Object.entries(settings.picked)) if (Date.now() - pick.at > 2 * 86_400_000) delete settings.picked[id]

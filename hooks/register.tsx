@@ -2,7 +2,7 @@ import { backdrop, FALL_MS, LEAFY, LEAVING } from './look'
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import { EMPTY, FORGET_MS, LIVE_MS, add, askInto, askedText, endRequest, stepInto, storyFrom, takesPictures, describe, goalStep, goalsFrom, isDeclined, isUiFile, limitName, lineDiff, redact, short } from './panel'
+import { holder, EMPTY, FORGET_MS, LIVE_MS, add, askInto, askedText, endRequest, stepInto, storyFrom, takesPictures, describe, goalStep, goalsFrom, isDeclined, isUiFile, limitName, lineDiff, redact, short } from './panel'
 import { draw, wayBack } from './view'
 import type { Board, IdeaChange, Limit, Live } from '../types'
 
@@ -329,6 +329,7 @@ async function seat($: EngineInterface, to: Seat) {
   const pane = from === PANE ? OTHER : PANE
   await $.ui.close({ id: from }).catch(() => {})
   await change($, now => ({ ...now, hidden: false, pane }))
+  place.forget() // a new seat starts at its top
   // 'full' is newer than some versions' types; those that do not know it open the panel beside the chat.
   const placement = 'full' as 'widget'
   const opened = await $.ui.open({ id: pane, title: TITLE, ...(to === 'side' ? {} : { placement }) })
@@ -376,6 +377,25 @@ async function open($: EngineInterface) {
 
   return opened
 }
+
+const place = holder()
+
+/** Runs what a button does, then puts the person back on the row they pressed it from. */
+const holding =
+  <A extends unknown[]>($: EngineInterface, run: (...args: A) => unknown) =>
+  async (...args: A): Promise<void> => {
+    const mark = place.press()
+    await run(...args)
+    if (!mark) return
+    const back = async (): Promise<void> => {
+      if (!place.stillWanted(mark)) return
+      place.ask(mark.row)
+      await $.ui.scroll({ in: (await read($, board)).pane, to: 'start' }).catch(() => {})
+      place.ask(null)
+    }
+    // Twice: the redraw may still be on its way at the first.
+    for (const ms of [120, 450]) $.clock.after(ms, () => void back().catch(() => {}))
+  }
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
@@ -612,17 +632,28 @@ export const register: Register = on => {
     })
   })
 
+  // Remembers where the person is, and sends the panel back there when `holding` asks.
+  on('ui.scroll', { component: 'Pane' }, async ($, e, next) => {
+    if (e.requestId !== PANE && e.requestId !== OTHER) return next(e)
+    const asked = place.asked()
+    if (e.origin.kind === 'plugin' && asked !== null) return next({ ...e, offset: Math.min(asked, Math.max(0, e.contentRows - e.bodyRows)) })
+    const out = await next(e)
+    if (e.origin.kind === 'person') place.scrolled(e.offset)
+
+    return out
+  })
+
   on('ui.render', { component: 'Pane' }, async ($, e, next) => {
     if (e.requestId !== PANE && e.requestId !== OTHER) return next(e)
 
     return draw($, e, await read($, board), await $.clock.now(), {
-      preview: id => previewRestore($, id),
-      cancel: () => change($, now => ({ ...now, preview: null })),
-      restore: id => answerIdea($, 'restore', id),
-      toggle: () => change($, now => ({ ...now, details: !now.details })),
-      keep: id => answerIdea($, 'keep', id),
-      clear: () => change($, now => ({ ...now, problems: [] })),
-      refresh: () => refreshIdeas($),
+      preview: holding($, (id: string) => previewRestore($, id)),
+      cancel: holding($, () => change($, now => ({ ...now, preview: null }))),
+      restore: holding($, (id: string) => answerIdea($, 'restore', id)),
+      toggle: holding($, () => change($, now => ({ ...now, details: !now.details }))),
+      keep: holding($, (id: string) => answerIdea($, 'keep', id)),
+      clear: holding($, () => change($, now => ({ ...now, problems: [] }))),
+      refresh: holding($, () => refreshIdeas($)),
       seat: to => seat($, to),
       hide: async () => {
         await hide($)
@@ -632,10 +663,10 @@ export const register: Register = on => {
         const home = await $.env.get('HOME').catch(() => undefined)
         if (home) await $.fs.write(`${home}/.chatlight/ask/close-column`, String(await $.clock.now())).catch(() => {})
       },
-      grow: async wanted => {
+      grow: holding($, async (wanted: boolean) => {
         await $.store.set('garden', wanted)
         await grow($, wanted)
-      },
+      }),
       compare: async () => {
         const { shot: now } = await read($, board)
         await shot($, ['open', now.page]).catch(error => problem($, 'open-shot', `Could not open it: ${String(error)}`))

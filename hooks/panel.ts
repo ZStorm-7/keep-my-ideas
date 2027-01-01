@@ -375,3 +375,34 @@ export const wordDiff = (before: string, after: string): { before: Part[]; after
 
   return out
 }
+
+/** Where the person is in the panel. A press redraws it, and the app can throw them back to the top when it does, so the
+ *  row they were on is remembered at the press and asked for again once the redraw has landed. */
+export const holder = () => {
+  let row = 0
+  let moves = 0
+  let asked: number | null = null
+
+  return {
+    /** The person's own scrolling. Being thrown to the top arrives the same way, so row 0 does not count as moving on. */
+    scrolled(offset: number): void {
+      row = offset
+      if (offset > 0) moves += 1
+    },
+    /** A press: what to go back to, or null when they are at the top already. */
+    press(): { row: number; moves: number } | null {
+      return row > 0 ? { row, moves } : null
+    },
+    /** Whether to still go back: not once they have scrolled somewhere else themselves. */
+    stillWanted(mark: { moves: number }): boolean {
+      return mark.moves === moves
+    },
+    ask(at: number | null): void {
+      asked = at
+    },
+    asked: (): number | null => asked,
+    forget(): void {
+      row = 0
+    },
+  }
+}

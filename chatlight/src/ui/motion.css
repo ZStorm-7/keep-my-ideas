@@ -36,7 +36,6 @@
 
   /* Journal. */
   .turned-to .bed .grown { animation: sproutup .8s var(--spring) backwards; } .turned-to .bed li:nth-child(2) .grown { animation-delay: .05s; } .turned-to .bed li:nth-child(3) .grown { animation-delay: .1s; } .turned-to .bed li:nth-child(4) .grown { animation-delay: .15s; } .turned-to .bed li:nth-child(5) .grown { animation-delay: .2s; } .turned-to .bed li:nth-child(6) .grown { animation-delay: .25s; } .turned-to .bed li:nth-child(7) .grown { animation-delay: .3s; }
-  .turned-to .album li { animation: lay .6s var(--spring) backwards; } .turned-to .album li:nth-child(2) { animation-delay: .06s; } .turned-to .album li:nth-child(3) { animation-delay: .12s; } .turned-to .album li:nth-child(n+4) { animation-delay: .18s; }
   .diary i { animation: leafin linear both; animation-timeline: view(); animation-range: entry 20% cover 30%; }
 
   /* Wild flowers come up as you reach them, and bend when brushed. */
