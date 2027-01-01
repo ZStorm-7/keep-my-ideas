@@ -1,0 +1,78 @@
+{
+  "name": "chatlight",
+  "productName": "Chatlight",
+  "version": "0.13.0",
+  "description": "A strip at the top of your screen showing what your coding chats are doing",
+  "main": "src/main.js",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "demo": "electron . --demo",
+    "test": "node --test test/core.test.js",
+    "dist:mac": "electron-builder --mac",
+    "dist:win": "electron-builder --win",
+    "app": "electron-builder --mac dir"
+  },
+  "devDependencies": {
+    "@fontsource-variable/geist": "^6.0.2",
+    "@fontsource-variable/geist-mono": "^6.0.2",
+    "electron": "^45.8.3",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "dev.chatlight.app",
+    "files": [
+      "src/**"
+    ],
+    "mac": {
+      "target": [
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "category": "public.app-category.developer-tools",
+      "extendInfo": {
+        "LSUIElement": true,
+        "NSAppSleepDisabled": true,
+        "NSAppleEventsUsageDescription": "Chatlight selects the terminal tab a chat is running in when you ask to go to it."
+      },
+      "identity": "-",
+      "hardenedRuntime": false,
+      "artifactName": "Chatlight-mac-${arch}.${ext}"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Chatlight-windows-setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true
+    }
+  },
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ZStorm-7/keep-my-ideas.git",
+    "directory": "chatlight"
+  },
+  "author": "ZStorm-7"
+}

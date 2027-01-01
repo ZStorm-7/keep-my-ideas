@@ -1,2 +1,4 @@
 __pycache__/
 .keep-my-ideas/
+chatlight/node_modules/
+chatlight/dist/
