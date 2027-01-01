@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-import { describe, goalsFrom, grouped, redact, short, wordDiff } from '../hooks/panel'
+import { EMPTY, describe, goalsFrom, grouped, redact, short, storyFrom, wordDiff } from '../hooks/panel'
 
 const PANE = {
   plugin: 'keep-my-ideas',
@@ -25,13 +25,20 @@ function engine(on: any, past: object[] = [], held = '') {
     ran: [] as string[][],
     toasts: [] as string[],
     opened: 0,
+    closed: 0,
+    seats: [] as string[],
     changes: [{ id: 'abc123', file: 'ideas.md', before: '- Monday videos', after: '- Friday videos' }] as object[],
   }
   state.clock = mock.clock(on)
   on('command.register', () => ({ value: { command: 'ideas-panel' } }))
-  on('ui.open', () => {
+  on('ui.open', (_: unknown, e: any) => {
     state.opened++
+    state.seats.push(e.placement ?? 'side')
     return { value: held ? { isPlaced: false, reason: held } : { isPlaced: true } }
+  })
+  on('ui.close', () => {
+    state.closed++
+    return { value: undefined }
   })
   on('ui.toast', (_: unknown, e: any) => {
     state.toasts.push(String(e.text))
@@ -96,7 +103,7 @@ const turn = (extra: object) => ({ answer: '', durationMs: 1, isAborted: false, 
 /** Unfolds everything that is not about ideas. */
 const unfold = async ($: any) => {
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  if ((await text(ui)) && (await ui.find({ type: 'Button', text: /▸ Session details/ }))) await ui.press({ key: 'details' })
+  if ((await text(ui)) && (await ui.find({ type: 'Button', text: /▸ More/ }))) await ui.press({ key: 'details' })
   await ui.unmount()
 }
 
@@ -327,8 +334,8 @@ test('ideas come first and the rest is folded away', async ($, on) => {
   await $.command.run({ command: 'ideas-panel', args: '' } as any)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   const seen = await text(ui)
-  expect(seen).toMatch(/1 file protected/)
-  expect(seen).not.toMatch(/model-x|Fix the live site/)
+  expect(seen).toMatch(/Needs your review/)
+  expect(seen).not.toMatch(/model-x/)
   await ui.press({ key: 'details' })
   expect(await text(ui)).toMatch(/model-x/)
   await ui.unmount()
@@ -351,9 +358,102 @@ test('every running session is listed with what worked and what failed', async (
   await $.command.run({ command: 'ideas-panel', args: '' } as never)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   const shown = await text(ui)
-  expect(shown).toContain('work (this chat)')
+  expect(shown).toContain('Your other chats')
   expect(shown).toContain('shop')
   expect(shown).toContain('Failed: npm test')
   expect(shown).toContain('Last step failed')
   expect(shown.includes('old\n')).toBe(false)
+})
+
+test('a quiet panel is not redrawn, so scrolling is left alone', async ($, on) => {
+  const state = engine(on)
+  mock.store(on, {})
+  on('session.id', () => ({ value: 'mine' }))
+  let writes = 0
+  on('state.set', (_: unknown, e: any, next: any) => {
+    writes++
+    return next(e)
+  })
+  await $.session.start({ cwd: '/work', surface: 'desktop', isInteractive: true })
+  await state.clock.advance(60_000)
+  const settled = writes
+  await state.clock.advance(60_000)
+  expect(settled > 0).toBe(true)
+  expect(writes).toBe(settled)
+})
+
+const row = (role: string, text: string, toolUses: object[] = []) => ({ role, text, toolUses })
+
+test('the panel tells this chat’s own story, request by request', async ($, on) => {
+  const state = engine(on)
+  mock.store(on, {})
+  on('session.id', () => ({ value: 'mine' }))
+  on('prompt.submit', (_: unknown, e: any) => ({ text: e.text }))
+  on('turn.start', () => ({ turnId: 't' }))
+  await $.session.start({ cwd: '/work', surface: 'desktop', isInteractive: true })
+  await $.command.run({ command: 'ideas-panel', args: '' } as never)
+  await $.prompt.submit({ text: 'Make the header blue' } as never)
+  await $.turn.start({ turnId: 't' } as never)
+  await $.tool.call({ tool: 'Edit', file_path: '/work/header.css', old_string: 'a', new_string: 'b' } as never)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await text(ui)).toMatch(/● (Working|Your ideas changed)/)
+  expect(await text(ui)).toMatch(/Right now/)
+  await $.turn.complete(turn({ turnId: 't' }) as never)
+  await $.prompt.submit({ text: 'Now run the tests' } as never)
+  await $.tool.call({ tool: 'Bash', command: 'npm test' })
+  const shown = await text(ui)
+  expect(shown).toMatch(/Started with: Make the header blue/)
+  expect(shown).toMatch(/2 requests/)
+  expect(shown).toMatch(/changed header\.css/)
+  expect(shown).toMatch(/0 steps worked, 1 failed/)
+  expect(state.opened > 0).toBe(true)
+})
+
+test('a chat that began earlier is read back, and another chat starts clean', async ($, on) => {
+  engine(on)
+  mock.store(on, {})
+  let id = 'one'
+  on('session.id', () => ({ value: id }))
+  await $.session.start({ cwd: '/work', surface: 'desktop', isInteractive: true })
+  await $.command.run({ command: 'ideas-panel', args: '' } as never)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await $.prompt.submit({ text: 'Only in chat one' } as never).catch(() => {})
+  expect(await text(ui)).toMatch(/Only in chat one/)
+  id = 'two'
+  await $.command.run({ command: 'ideas-panel', args: '' } as never)
+  expect(await text(ui)).not.toMatch(/Only in chat one/)
+})
+
+test('a story is read from the chat so far', () => {
+  const b = storyFrom(EMPTY, [
+    row('user', 'Fix the cart'),
+    row('assistant', '', [{ tool: 'Read', input: { file_path: '/w/cart.ts' } }, { tool: 'Edit', input: { file_path: '/w/cart.ts', old_string: 'a', new_string: 'b\nc' } }]),
+    row('user', '<system-reminder>not a request</system-reminder>'),
+    row('user', 'And the tests'),
+    row('assistant', '', [{ tool: 'Bash', input: { command: 'npm test' }, isError: true, text: 'no' }]),
+  ] as never)
+  expect(b.requests.map(r => [r.text, r.worked, r.failed, r.files.length, r.state])).toEqual([['Fix the cart', 2, 0, 1, 'done'], ['And the tests', 0, 1, 0, 'done']])
+  expect(b.kinds).toEqual({ looked: 1, edited: 1, ran: 1 })
+  expect(b.changes[0]!.added).toBe(2)
+  expect(b.doing.main!.marks).toBe('++x')
+})
+
+test('full screen, small and off the screen, chosen in the panel', async ($, on) => {
+  const state = engine(on)
+  mock.store(on, {})
+  on('session.id', () => ({ value: 'mine' }))
+  await $.session.start({ cwd: '/work', surface: 'desktop', isInteractive: true })
+  await $.command.run({ command: 'ideas-panel', args: '' } as never)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.press({ key: 'seat-full' })
+  await ui.press({ key: 'seat-small' })
+  // Versions before the whole-window seat open it beside the chat instead.
+  expect(['full', 'side']).toContain(state.seats.at(-2)!)
+  expect(state.seats.at(-1)).toBe('widget')
+  const before = state.closed
+  const opens = state.opened
+  await ui.press({ key: 'seat-hide' })
+  expect(state.closed).toBe(before + 1)
+  await $.session.attach({ surface: 'desktop', clientId: 'a' } as never).catch(() => {})
+  expect(state.opened).toBe(opens)
 })

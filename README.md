@@ -1,12 +1,17 @@
 # Keep My Ideas
 
-Notices when an AI agent changes your ideas, shows you what changed, and lets you restore yours. Works with Claude Code, Gemini CLI and Codex.
+A garden for your AI chats. Two things that work together:
+
+- **Chatlight** is a strip at the top of your screen. It shows what your Claude Code, Codex and Gemini CLI chats are doing, in Claude or out of it: who needs you, who is stuck, and how much of your limits is used. [Any other AI tool](chatlight/OTHER-TOOLS.md) can join in.
+- **The panel** sits inside each Claude Code chat and follows only that chat: what you asked, what it is doing now, its plan, the files it changed, what went wrong. It also notices when the agent changes your ideas, and lets you restore yours.
 
 [![Tests](https://github.com/ZStorm-7/keep-my-ideas/actions/workflows/test.yml/badge.svg)](https://github.com/ZStorm-7/keep-my-ideas/actions/workflows/test.yml)
 
-![An AI agent moves "Ads" into the "Will do" list, and Keep My Ideas shows each change](docs/demo.png)
+| Chatlight, at the top of the screen | The panel, inside a chat |
+|---|---|
+| ![Chatlight opened: a landscape and the chats that need attention](docs/chatlight.png) | ![The panel in full screen: this chat's requests, plan, files and memory](docs/panel.png) |
 
-You asked for a small edit. The agent also changed your plan, and you noticed three chats later. Keep My Ideas catches that after every reply, and on every pull request.
+Both pictures use made-up chats; the panel is a drawing of its layout.
 
 ## Try it in 10 seconds
 Nothing is installed and none of your files are touched.
@@ -15,18 +20,27 @@ Nothing is installed and none of your files are touched.
 curl -fsSL https://raw.githubusercontent.com/ZStorm-7/keep-my-ideas/main/scripts/kmi.py | python3 - demo
 ```
 
-**Status:** early version 0.11, being tested by its author. Free and open source under the [MIT license](LICENSE).
+**Status:** early version 0.13, being tested by its author. Free and open source under the [MIT license](LICENSE).
 
 ## Install
-One command gives you `kmi` and, if Claude Code is there, the plugin. [Read the script](install.sh) first if you like.
+**Mac.** One command in Terminal gives you Chatlight, the panel (if Claude Code is there) and the `kmi` command. Run it again to update. [Read the script](install.sh) first if you like.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/ZStorm-7/keep-my-ideas/main/install.sh | sh
 ```
 
+**Windows (beta).** In PowerShell. Built automatically, but not yet tested by a person: please [say what breaks](https://github.com/ZStorm-7/keep-my-ideas/issues).
 
-### Claude Code
-Needs Claude Code and Python 3 (available as `python3`). Tested on Linux only.
+```powershell
+irm https://raw.githubusercontent.com/ZStorm-7/keep-my-ideas/main/install.ps1 | iex
+```
+
+Chatlight opens by itself, then again whenever you sign in; its menu bar icon turns that off. **You do not need Claude open.** Push the cursor up to the top middle of the screen to bring it down. [More about Chatlight](chatlight/README.md).
+
+You can also [download it](https://github.com/ZStorm-7/keep-my-ideas/releases/latest). The app is not signed by Apple or Microsoft, so a browser download gets a warning: on a Mac try to open it once, then choose **Open Anyway** in System Settings, Privacy & Security; on Windows choose **More info**, then **Run anyway**.
+
+### Only the panel, in Claude Code
+Needs Claude Code and Python 3 (available as `python3`). Tested on Linux and macOS.
 
 ```bash
 claude plugin marketplace add ZStorm-7/keep-my-ideas
@@ -112,16 +126,19 @@ Put `<!-- keep -->` at the end of an idea, then run `kmi protect --only-marked P
 `kmi history` lists when ideas changed and what you kept or restored. `kmi restore --dry-run <id>` shows what a restore would change. In the panel, **Restore mine** shows that preview first.
 
 ## The panel
-The panel is part of the `keep-my-ideas` skill: running `/keep-my-ideas` opens it, and so does `/ideas-panel`. It also opens when another skill runs; `/ideas-panel auto off` stops that. It leads with your ideas: a small garden with one potted plant for each protected file (a plant turns amber while its file has a change waiting), then what needs review and a growth log of recent changes. In the desktop app the leaves sway and small animations mark each state, unless reduced motion is on. The panel opens in every new session; `/ideas-panel always off` stops that. **Open chats** lists every Claude Code session that is running this plugin: its folder, your latest request, whether it is working, and what last worked and failed. It refreshes every few seconds. Sessions share this through the plugin's own file on your computer, with common kinds of secrets hidden. A session started before this version shows up after it is restarted. Everything else is folded under **Session details**. It shows:
-- **Needs you:** changed ideas with **Restore mine** and **Keep new** buttons. Failed tools, agents and replies are listed separately under **Errors**.
-- **Goals:** progress through Claude's task list, when it makes one.
-- **Agents:** status, task, latest step, token trend, model and tokens. You can rename them.
-- **File changes:** lines added and removed per file.
-- **Activity:** recent tool calls.
-- **Usage:** plan limits (warning at 80%), estimated cost, tokens per model and agent.
+Every Claude Code chat has its own panel, about that chat and nothing else. Open another chat and you see that one's. It opens in new chats by itself (`/ideas-panel always off` stops that), and a chat you come back to is read back from the start. It shows:
+- **Right now:** the request it is on, the current step, how its recent steps went, and how much it looked at, edited and ran.
+- **Its plan:** Claude's task list, when it makes one.
+- **What went wrong**, and **what you asked:** every request, how long it took and the files it changed.
+- **Files it changed:** lines added and removed.
+- **Memory and limits:** how full this chat's memory is, plan limits used (warning at 80%), tokens and estimated cost.
+- **Your ideas:** the files you protect as potted plants. A changed idea moves to the top, with **Restore mine** and **Keep new**.
+- **Your other chats**, briefly, and under **More** every step, tokens by model and skills.
+
+**Size.** Buttons at its top make it fill the window, sit beside the chat, shrink to a small card, or leave the screen. Hidden, it stays hidden in that chat; `/ideas-panel` brings it back.
+
 - **Before and after:** screenshots of your page around UI changes. Turn it on with `/ideas-shot index.html` or `/ideas-shot http://localhost:3000` (`/ideas-shot off` to stop). Needs Chrome, Chromium or Edge. Pictures stay in `.keep-my-ideas/shots/` and can show anything on the page.
 - **Codex:** token counts and limits from the last 7 days, read from Codex's local logs. Not yet tried against a real Codex install.
-- **Skill receipt:** files changed, errors, agents and tokens for the latest skill run.
 
 The panel needs a Claude Code version that supports mods (tests pass on 2.1.332 and 2.1.358; seen on screen only on 2.1.358). Mods can also be switched off for your account; the idea check still works then. The panel hides common kinds of keys and passwords, but not every possible secret. It has been checked on screen in a terminal, not yet in the desktop app.
 

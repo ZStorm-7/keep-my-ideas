@@ -1,16 +1,17 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import { EMPTY, FORGET_MS, LIVE_MS, add, describe, goalStep, goalsFrom, isDeclined, isUiFile, limitName, lineDiff, redact, short } from './panel'
+import { EMPTY, FORGET_MS, LIVE_MS, add, askInto, askedText, endRequest, stepInto, storyFrom, describe, goalStep, goalsFrom, isDeclined, isUiFile, limitName, lineDiff, redact, short } from './panel'
 import { draw } from './view'
 import type { Board, IdeaChange, Limit, Live } from '../types'
 
 const PANE = 'skill-receipt'
 const COMMAND = 'ideas-panel'
+const TITLE = 'This chat'
 const WARN_AT = 80
 const SHOT_COMMAND = 'ideas-shot'
 
-const board = atom({ plugin: 'keep-my-ideas', key: 'board' } as const, EMPTY, { shape: 'board-8' })
+const board = atom({ plugin: 'keep-my-ideas', key: 'board' } as const, EMPTY, { shape: 'board-9' })
 
 /** Writes only what differs: every write redraws the panel, which disturbs scrolling and restarts motion. */
 const change = async ($: EngineInterface, fn: (now: Board) => Board) => {
@@ -197,12 +198,40 @@ async function shootAfter($: EngineInterface) {
   }
 }
 
+/** The board belongs to one chat. After /clear or a resume the same process shows another one, so it starts over and reads that chat. */
+async function own($: EngineInterface) {
+  const id = await $.session.id()
+  const was = await read($, board)
+  if (was.me === id) return
+  const fresh = was.me === '' ? was : { ...EMPTY, cwd: was.cwd, shot: was.shot, limits: was.limits, warned: was.warned, codex: was.codex, protected: was.protected, history: was.history, hidden: was.hidden }
+  const rows = was.me === '' && was.requests.length > 0 ? [] : await $.session.messages().catch(() => [])
+  await change($, () => ({ ...storyFrom(fresh, Array.isArray(rows) ? (rows as never) : []), me: id }))
+  await facts($)
+}
+
+/** What kind of chat this is: its model and git branch. */
+async function facts($: EngineInterface) {
+  const model = await $.session.model().catch(() => '')
+  const { cwd } = await read($, board)
+  const git = await $.process.run(['git', '-C', cwd || '.', 'rev-parse', '--abbrev-ref', 'HEAD'], { timeoutMs: 5000 }).catch(() => null)
+  const branch = git && git.exitCode === 0 && /^[\w./-]+$/.test(git.stdout.trim()) ? git.stdout.trim() : ''
+  await change($, now => ({ ...now, model: typeof model === 'string' ? model : '', branch }))
+}
+
 async function refreshUsage($: EngineInterface) {
   const usage = await $.session.usage()
   await measure($, usage.rateLimits, usage.cost?.usd, usage.context?.percent)
+  await change($, now => ({
+    ...now,
+    startedAt: usage.startedAt || now.startedAt,
+    contextTokens: usage.context?.tokens ?? now.contextTokens,
+    contextWindow: usage.context?.window ?? now.contextWindow,
+  }))
 }
 
 async function refreshGoals($: EngineInterface) {
+  // Later steps are followed one by one. Reading a long chat again and again would slow it down.
+  if ((await read($, board)).goals.length > 0) return
   const rows = await $.session.messages()
   if (!Array.isArray(rows)) return
   const goals = goalsFrom(rows.flatMap(row => row.toolUses))
@@ -214,8 +243,9 @@ const LIVE = 'live:'
 
 /** Tells the other sessions how this one is doing, through the store they all share. */
 async function publish($: EngineInterface) {
+  await own($) // first, or a chat read back late would be taken for known
   const b = await read($, board)
-  const id = await $.session.id()
+  const id = b.me
   const last = b.activity.at(-1) ?? ''
   const mine: Live = {
     id,
@@ -228,7 +258,6 @@ async function publish($: EngineInterface) {
     lastFailed: b.lastFailed,
     at: await $.clock.now(),
   }
-  await change($, now => ({ ...now, me: id }))
   await $.store.set(`${LIVE}${id}`, mine)
 }
 
@@ -262,6 +291,7 @@ async function tick($: EngineInterface) {
   isBusy = true
   try {
     beat += 1
+    await own($).catch(() => {})
     await refreshAgents($).catch(() => {})
     if (beat % 3 === 0) await refreshLive($).catch(() => {})
     // A heartbeat, so the others know this session is still open.
@@ -269,8 +299,9 @@ async function tick($: EngineInterface) {
     if (beat % 5 === 0) {
       await refreshIdeas($)
       await refreshUsage($).catch(() => {})
-      await refreshGoals($).catch(() => {})
     }
+    if (beat % 30 === 5) await refreshGoals($).catch(() => {})
+    if (beat % 15 === 0) await facts($).catch(() => {})
     if (beat % 30 === 0) await refreshCodex($)
   } finally {
     isBusy = false
@@ -279,8 +310,28 @@ async function tick($: EngineInterface) {
 
 const wantsPanel = async ($: EngineInterface) => (await $.store.get('everySession').catch(() => true)) !== false
 
+/** Where the panel sits: beside the chat, over the whole window, or as a small card. Off the screen is `hide`. */
+type Seat = 'side' | 'full' | 'small'
+
+async function seat($: EngineInterface, to: Seat) {
+  // Leaving the whole window or the small card for the side needs a fresh start: a seat is only asked for as it opens.
+  await $.ui.close({ id: PANE }).catch(() => {})
+  await change($, now => ({ ...now, hidden: false }))
+  // 'full' is newer than some versions' types; those that do not know it open the panel beside the chat.
+  const placement = (to === 'full' ? 'full' : 'widget') as 'widget'
+  const opened = await $.ui.open({ id: PANE, title: TITLE, ...(to === 'side' ? {} : { placement }) })
+  if (!opened.isPlaced) $.ui.toast(short(`Type /${COMMAND} to show the panel. ${opened.reason}`, 200))
+}
+
+async function hide($: EngineInterface) {
+  await change($, now => ({ ...now, hidden: true }))
+  await $.ui.close({ id: PANE })
+  $.ui.toast(`Panel hidden in this chat. Type /${COMMAND} to bring it back.`)
+}
+
 async function open($: EngineInterface) {
-  const opened = await $.ui.open({ id: PANE, title: 'Keep My Ideas' })
+  const opened = await $.ui.open({ id: PANE, title: TITLE })
+  await own($).catch(() => {})
   await refreshIdeas($)
   await refreshAgents($)
   await refreshCodex($)
@@ -306,7 +357,7 @@ export const register: Register = on => {
     $.clock.every(TICK_MS, () => void tick($).catch(() => {}))
     // Every session gets the panel, unless the person turned that off. Not awaited: it must not slow the start.
     // The desktop app starts sessions as not interactive and attaches afterwards: see session.attach.
-    if (e.isInteractive && (await wantsPanel($))) void open($).catch(() => {})
+    if (e.isInteractive && (await wantsPanel($)) && !(await read($, board)).hidden) void open($).catch(() => {})
     else void report($)
 
     return next(e)
@@ -314,7 +365,7 @@ export const register: Register = on => {
 
   on('session.attach', async ($, e, next) => {
     const out = await next(e)
-    if (await wantsPanel($)) void open($).catch(() => {})
+    if ((await wantsPanel($)) && !(await read($, board)).hidden) void open($).catch(() => {})
 
     return out
   })
@@ -325,9 +376,21 @@ export const register: Register = on => {
     return next(e)
   })
 
+  // Closed by the person: stay closed in this chat. Other chats keep theirs.
+  on('ui.close', async ($, e, next) => {
+    const out = await next(e)
+    if (e.id === PANE && e.origin.kind === 'person') await change($, now => ({ ...now, hidden: true }))
+
+    return out
+  })
+
   on('prompt.submit', async ($, e, next) => {
-    const text = e.text.trim()
-    if (text !== '' && !text.startsWith('/')) await change($, now => ({ ...now, asked: short(text, 60) }))
+    const text = e.isMeta ? '' : askedText(e.text)
+    if (text !== '') {
+      await own($).catch(() => {})
+      const at = await $.clock.now()
+      await change($, now => askInto(now, text, at))
+    }
 
     return next(e)
   })
@@ -354,9 +417,20 @@ export const register: Register = on => {
 
       return { text: asked === 'auto on' ? 'The panel will open when a skill runs.' : 'The panel will only open when you ask.' }
     }
+    await change($, now => ({ ...now, hidden: false }))
+    if (asked === 'full' || asked === 'small' || asked === 'side') {
+      await seat($, asked)
+
+      return { text: asked === 'full' ? 'The panel fills the window. Press Escape to come back.' : 'Panel moved.' }
+    }
+    if (asked === 'hide') {
+      await hide($)
+
+      return { text: 'Panel hidden in this chat.' }
+    }
     await open($)
 
-    return { text: 'Keep My Ideas panel opened.' }
+    return { text: 'Panel opened.' }
   })
 
   on('command.run', { command: SHOT_COMMAND }, async ($, e) => {
@@ -407,12 +481,9 @@ export const register: Register = on => {
     const line = short(`${declined ? '⊘' : failed ? '✗' : '✓'} ${what}`)
     const agent = typeof input.agentId === 'string' ? input.agentId : 'main'
     if (done) await track($, e.tool, input, ran.result, path, String(previous))
+    await change($, was => stepInto(was, { tool: e.tool, path, done, failed, what }))
     await change($, now => ({
       ...now,
-      worked: now.worked + (done ? 1 : 0),
-      failed: now.failed + (failed ? 1 : 0),
-      lastWorked: done ? short(what, 60) : now.lastWorked,
-      lastFailed: failed ? short(what, 60) : now.lastFailed,
       activity: [...now.activity, line].slice(-30),
       doing: {
         ...now.doing,
@@ -456,13 +527,13 @@ export const register: Register = on => {
     const out = await next(e)
     await refreshAgents($)
     if (agent === undefined) {
-      await change($, now => ({ ...now, busy: false }))
+      const over = await $.clock.now()
+      await change($, now => endRequest({ ...now, busy: false }, e.reason === 'error' || e.reason === 'refusal' ? 'failed' : e.isAborted ? 'stopped' : 'done', over))
       await report($)
       await refreshIdeas($)
       await shootAfter($)
       await refreshCodex($)
-      const usage = await $.session.usage()
-      await measure($, usage.rateLimits, usage.cost?.usd, usage.context?.percent)
+      await refreshUsage($).catch(() => {})
       const endedAt = await $.clock.now()
       const { run, ideas } = await read($, board)
       if (run) await change($, now => ({ ...now, run: null, receipts: [{ ...run, endedAt }, ...now.receipts].slice(0, 10) }))
@@ -473,6 +544,9 @@ export const register: Register = on => {
   })
 
   on('session.measure', async ($, e, next) => {
+    // For Chatlight, the strip at the top of the screen: only percentages and reset times, in a file on this computer.
+    const home = (await $.env.get('HOME').catch(() => undefined)) ?? (await $.env.get('USERPROFILE').catch(() => undefined))
+    if (home && e.rateLimits.length > 0) await $.fs.write(`${home}/.chatlight/claude-limits.json`, JSON.stringify({ limits: e.rateLimits })).catch(() => {})
     await measure($, e.rateLimits, e.cost?.usd, e.context?.percent)
 
     return next(e)
@@ -487,6 +561,8 @@ export const register: Register = on => {
       keep: id => answerIdea($, 'keep', id),
       clear: () => change($, now => ({ ...now, problems: [] })),
       refresh: () => refreshIdeas($),
+      seat: to => seat($, to),
+      hide: () => hide($),
       compare: async () => {
         const { shot: now } = await read($, board)
         await shot($, ['open', now.page]).catch(error => problem($, 'open-shot', `Could not open it: ${String(error)}`))

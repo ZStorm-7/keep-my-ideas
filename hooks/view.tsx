@@ -4,8 +4,8 @@ import type { EngineInterface, RenderChildren, RenderInput } from 'claude-code'
 
 import { count, grouped, limitName, minutes, short, spark, tokenLine, wordDiff } from './panel'
 import type { Part } from './panel'
-import { badgeSvg, gardenSvg, vineSvg } from './garden'
-import type { Agent, Board, IdeaChange, Live, Run, Tokens } from '../types'
+import { badgeSvg, chatSvg, gardenSvg, vineSvg } from './garden'
+import type { Agent, Board, IdeaChange, Live, Request, Run, Tokens } from '../types'
 
 export type Actions = {
   preview: (id: string) => Promise<unknown>
@@ -15,6 +15,8 @@ export type Actions = {
   keep: (id: string) => Promise<unknown>
   clear: () => Promise<unknown>
   refresh: () => Promise<unknown>
+  seat: (to: 'side' | 'full' | 'small') => Promise<unknown>
+  hide: () => Promise<unknown>
   compare: () => Promise<unknown>
   rename: (id: string) => Promise<unknown>
   named: (id: string, value: string) => Promise<unknown>
@@ -222,7 +224,7 @@ export function draw(
           <Box gap={1}>
             <Text color={color}>{mark}</Text>
             <Text bold color={INK.text} wrap="truncate-end">
-              {one.id === b.me ? `${one.project} (this chat)` : one.project}
+              {one.id === b.me ? one.project : one.project}
             </Text>
           </Box>
           <Text bold color={color}>
@@ -379,51 +381,70 @@ export function draw(
     name: base(path),
     changed: b.ideas.some(one => one.file === path),
   }))
-  const summary = [
-    errors.length > 0 && plural(b.problems.length, 'error'),
-    running > 0 && `${plural(running, 'agent')} working`,
-    b.goals.length > 0 && `Goals ${done} of ${b.goals.length}`,
-  ].filter(Boolean)
 
-  return (
-    <Box
-      flexDirection="column"
-      gap={1}
-      paddingX={1}
-      paddingY={1}
-      backgroundColor={INK.page}
-      minHeight={e.props.scroll?.bodyRows}
-    >
-      {Svg ? (
-        <Svg
-          source={gardenSvg(plants)}
-          alt={`Your ideas, still yours. ${files} protected, ${needs} waiting for you.`}
-        />
-      ) : (
-        <Box flexDirection="column">
-          <Text bold color={INK.text}>
-            {'Your ideas, still yours'}
-          </Text>
-          <Box gap={1}>
-            {plants.map(plant => (
-              <Text color={plant.changed ? INK.amber : INK.green}>{plant.changed ? '❦' : '♣'}</Text>
-            ))}
-          </Box>
+  const others = b.live.filter(one => one.id !== b.me)
+  const added = b.changes.reduce((sum, c) => sum + c.added, 0)
+  const removed = b.changes.reduce((sum, c) => sum + c.removed, 0)
+  const latest = b.requests[b.requests.length - 1]
+  const first = b.requests[0]
+  const lastFailed = b.activity[b.activity.length - 1]?.startsWith('✗') ?? false
+  const mood: 'needs' | 'working' | 'stuck' | 'ready' | 'new' = needs > 0 ? 'needs' : b.busy ? 'working' : latest?.state === 'failed' || lastFailed ? 'stuck' : latest ? 'ready' : 'new'
+  const MOODS = {
+    needs: [INK.amber, 'Your ideas changed'],
+    working: [INK.green, 'Working'],
+    stuck: [INK.red, 'The last step failed'],
+    ready: [INK.blue, 'Waiting for you'],
+    new: [INK.dim, 'Nothing asked yet'],
+  } as const
+  const [moodColor, moodWord] = MOODS[mood]
+  const project = base(b.cwd) || 'This chat'
+  const marks = b.doing.main?.marks ?? ''
+  const step = b.doing.main?.last.slice(2) ?? ''
+  const kinds: [string, string][] = [['looked', 'Looked at'], ['edited', 'Edited'], ['ran', 'Commands'], ['web', 'Web'], ['helpers', 'Helpers'], ['other', 'Other tools']]
+  const placement = (e.props as { placement?: string }).placement
+  const took = (r: Request): string => (r.at === 0 ? '' : r.endedAt > 0 ? `took ${minutes(r.endedAt - r.at)}` : `${minutes(now - r.at)} so far`)
+
+  const controls = (
+    <Box gap={2} flexWrap="wrap" justifyContent="flex-end">
+      {placement !== 'full' && link('seat-full', '⤢ Full screen', () => act.seat('full'), INK.dim)}
+      {(placement === 'full' || placement === 'widget') && link('seat-side', '▥ Side', () => act.seat('side'), INK.dim)}
+      {placement !== 'widget' && Svg && link('seat-small', '▫ Small', () => act.seat('small'), INK.dim)}
+      {link('seat-hide', '✕ Hide', act.hide, INK.dim)}
+    </Box>
+  )
+
+  // The small card: only what a glance needs.
+  if (placement === 'widget') {
+    return (
+      <Box flexDirection="column" gap={1} paddingX={2} paddingY={1} backgroundColor={INK.page}>
+        <Box justifyContent="space-between" gap={1}>
+          <Text bold color={moodColor}>{`● ${moodWord}`}</Text>
+          {dim(project)}
         </Box>
-      )}
-      <Box justifyContent="space-between" gap={1}>
-        <Text bold color={INK.text}>{`${files} file${files === 1 ? '' : 's'} protected`}</Text>
-        <Text color={INK.dim} wrap="truncate-end">
-          <Text color={INK.green}>●</Text> Watching
-        </Text>
+        {latest && (
+          <Text bold color={INK.text} maxLines={2}>
+            {latest.text}
+          </Text>
+        )}
+        {step !== '' && (
+          <Text color={INK.dim} wrap="truncate-end">
+            {step}
+          </Text>
+        )}
+        {strip(marks)}
+        {b.goals.length > 0 && <Progress label="Plan" value={done} max={b.goals.length} color={INK.leaf} valueText={`${done} of ${b.goals.length}`} />}
+        {controls}
       </Box>
+    )
+  }
 
-      {card(
+  const review = card(
         'review',
         needs > 0 ? INK.amber : INK.line,
         null,
         undefined,
         <Box flexDirection="column">
+          {Svg && <Svg source={gardenSvg(plants)} alt={`Your ideas, still yours. ${files} protected, ${needs} waiting for you.`} />}
           <Box gap={1} flexWrap="wrap" alignItems="center">
             {Svg && <Svg source={badgeSvg(needs > 0)} width={22} height={22} alt={needs > 0 ? 'attention' : 'all clear'} />}
             <Text bold size="title" color={needs > 0 ? INK.amber : INK.green}>
@@ -433,27 +454,181 @@ export function draw(
               <Text color={INK.amber} backgroundColor={INK.honey}>{` ${needs} change${needs > 1 ? 's' : ''} `}</Text>
             )}
           </Box>
-          {needs === 0 && dim(files > 0 ? 'Your ideas are as you left them' : 'Ask: protect my ideas in PLAN.md')}
+          {needs === 0 && dim(files > 0 ? `${plural(files, 'file')} protected, just as you left them` : 'Ask: protect my ideas in PLAN.md')}
           {b.ideasNote !== '' && files > 0 && dim(b.ideasNote)}
           {b.ideas.map(idea)}
           <Box justifyContent="flex-end">
             {link('refresh', 'Check again', act.refresh)}
           </Box>
         </Box>,
+      )
+
+  const requestWord = (state: Request['state']): [string, string, string] =>
+    state === 'working' ? ['●', INK.green, 'Working'] : state === 'failed' ? ['✗', INK.red, 'Failed'] : state === 'stopped' ? ['■', INK.dim, 'Stopped'] : ['✓', INK.blue, 'Done']
+
+  const story = (
+    <Box flexDirection="column" gap={1}>
+      {needs > 0 && review}
+
+      {card(
+        'now',
+        b.busy ? INK.green : INK.line,
+        b.busy ? 'Right now' : 'So far',
+        `${plural(b.worked + b.failed, 'step')}${b.failed > 0 ? `, ${b.failed} failed` : ''}`,
+        <Box flexDirection="column" gap={1}>
+          <Text color={step === '' ? INK.dim : INK.text} wrap="truncate-end">
+            {step === '' ? 'No steps yet. What it does will show here as it happens.' : `${b.busy ? '' : 'Last: '}${step}`}
+          </Text>
+          {marks !== '' && strip(marks)}
+          <Box columnGap={3} flexWrap="wrap">
+            {kinds
+              .filter(([kind]) => (b.kinds[kind] ?? 0) > 0)
+              .map(([kind, label]) => (
+                <Box gap={1}>
+                  <Text bold tabular color={INK.text}>
+                    {b.kinds[kind]}
+                  </Text>
+                  {dim(label)}
+                </Box>
+              ))}
+          </Box>
+        </Box>,
       )}
 
-      {b.live.length > 0 &&
-        card(
-          'sessions',
-          INK.line,
-          'Open chats',
-          `${b.live.length} running`,
+      {b.goals.length > 0 &&
+        block(
+          'Its plan',
+          `${done} of ${b.goals.length} done`,
           <Box flexDirection="column">
-            {b.live.slice(0, 8).map(session)}
-            {b.live.length > 8 && dim(`And ${b.live.length - 8} more`)}
+            <Progress label="Goals" value={done} max={b.goals.length} color={INK.leaf} valueText={`${done} of ${b.goals.length}`} />
+            {b.goals.slice(-8).map((g, i) => {
+              const [mark, color, word] = goalWord(g.status)
+
+              return (
+                <Box justifyContent="space-between" gap={1}>
+                  <Box gap={1}>
+                    <Text color={color}>{mark}</Text>
+                    <Text color={g.status === 'completed' ? INK.dim : INK.text} bold={g.status === 'in_progress'} wrap="truncate-end">
+                      {Math.max(0, b.goals.length - 8) + i + 1}. {g.text}
+                    </Text>
+                  </Box>
+                  {say(word, color)}
+                </Box>
+              )
+            })}
+          </Box>,
+        )}
+      {errors.length > 0 &&
+        block(
+          'What went wrong',
+          `${b.problems.length} in this chat`,
+          <Box flexDirection="column">
+            {errors.slice(-4).map(one => (
+              <Box justifyContent="space-between" gap={1}>
+                <Box gap={1}>
+                  <Text color={INK.red}>✗</Text>
+                  <Text color={INK.text} wrap="truncate-end">
+                    {one.text}
+                  </Text>
+                </Box>
+                {one.times > 1 && dim(`×${one.times}`)}
+              </Box>
+            ))}
+            {errors.length > 4 && dim(`and ${errors.length - 4} more`)}
+            <Box justifyContent="flex-end">
+              {link('clear', 'Clear errors', act.clear, INK.dim)}
+            </Box>
+          </Box>,
+          INK.red,
+        )}
+      {b.requests.length > 0 &&
+        block(
+          'What you asked',
+          plural(b.requests.length, 'request'),
+          <Box flexDirection="column" gap={1}>
+            {b.requests
+              .slice(-(placement === 'full' ? 14 : 6))
+              .reverse()
+              .map(r => {
+                const [mark, color, word] = requestWord(r.state)
+
+                return (
+                  <Box flexDirection="column">
+                    <Box justifyContent="space-between" gap={2}>
+                      <Box gap={1}>
+                        <Text color={color}>{mark}</Text>
+                        <Text bold={r === latest} color={INK.text} maxLines={2}>
+                          {r.text}
+                        </Text>
+                      </Box>
+                      <Box flexShrink={0}>{say(word, color)}</Box>
+                    </Box>
+                    <Box paddingLeft={2}>
+                      {dim([took(r), r.worked + r.failed > 0 ? `${plural(r.worked, 'step')} worked${r.failed > 0 ? `, ${r.failed} failed` : ''}` : 'answered without steps', r.files.length > 0 ? `changed ${r.files.slice(-3).map(base).join(', ')}${r.files.length > 3 ? ` and ${r.files.length - 3} more` : ''}` : ''].filter(Boolean).join(' · '))}
+                    </Box>
+                  </Box>
+                )
+              })}
           </Box>,
         )}
 
+      {b.changes.length > 0 &&
+        block(
+          'Files it changed',
+          `${plural(b.changes.length, 'file')}, +${added} −${removed}`,
+          <Box flexDirection="column">
+            {b.changes.slice(-6).map(c => (
+              <Box justifyContent="space-between" gap={1}>
+                <Text color={INK.text} wrap="truncate-start">
+                  {short(c.file.replace(`${b.cwd}/`, ''))}
+                </Text>
+                <Box gap={1} flexShrink={0}>
+                  <Text color={INK.green}>+{c.added}</Text>
+                  <Text color={INK.red}>−{c.removed}</Text>
+                </Box>
+              </Box>
+            ))}
+          </Box>,
+        )}
+    </Box>
+  )
+
+  const around = (
+    <Box flexDirection="column" gap={1}>
+      {block(
+        'Memory and limits',
+        b.contextTokens > 0 ? `${count(b.contextTokens)} of ${count(b.contextWindow)} remembered` : undefined,
+        <Box flexDirection="column">
+          {b.limits.length === 0 && dim('Plan limits not reported yet.')}
+          {shares.length > 0 && usage(shares)}
+        </Box>,
+      )}
+      {(tokens > 0 || b.cost !== null) && (
+        <Box gap={1} flexWrap="wrap">
+          {big(tokens > 0 ? count(tokens) : '—', 'Tokens in this chat')}
+          {b.cost !== null && big(`$${b.cost.toFixed(2)}`, 'Estimated cost')}
+        </Box>
+      )}
+      {b.agents.length > 0 &&
+        block(
+        'Helpers',
+        'Last 24 steps',
+        <Box flexDirection="column">
+          {b.agents.map(agent)}
+        </Box>,
+      )}
+      {needs === 0 && review}
+      {others.length > 0 &&
+        card(
+          'sessions',
+          INK.line,
+          'Your other chats',
+          `${others.length} open`,
+          <Box flexDirection="column">
+            {others.slice(0, 8).map(session)}
+            {others.length > 8 && dim(`And ${others.length - 8} more`)}
+          </Box>,
+        )}
       {b.history.length > 0 &&
         card(
           'log',
@@ -478,92 +653,19 @@ export function draw(
             })}
           </Box>,
         )}
-
       {card(
         'details',
         INK.line,
         null,
         undefined,
         <Box justifyContent="space-between" gap={1} flexWrap="wrap">
-          {link('details', `${b.details ? '▾' : '▸'} Session details`, act.toggle, INK.text)}
-          {summary.length > 0 && dim(summary.join(' · '))}
+          {link('details', `${b.details ? '▾' : '▸'} More`, act.toggle, INK.text)}
+          {!b.details && dim('Every step, tokens by model, skills')}
         </Box>,
       )}
 
       {b.details && (
         <Box flexDirection="column" gap={1}>
-          <Box gap={2} flexWrap="wrap">
-            {big(`${running}`, 'Agents working', running > 0 ? INK.green : INK.text)}
-            {big(tokens > 0 ? count(tokens) : '—', 'Tokens used')}
-            {b.cost !== null && big(`$${b.cost.toFixed(2)}`, 'Estimated cost')}
-          </Box>
-
-      {block(
-        'Usage',
-        undefined,
-        <Box flexDirection="column">
-          {b.limits.length === 0 && dim('Plan limits not reported yet.')}
-          {shares.length > 0 && usage(shares)}
-        </Box>,
-      )}
-
-      {block(
-        'Agents',
-        'Last 24 steps',
-        <Box flexDirection="column">
-          {row('main', 'Main chat', b.run ? 'running' : 'idle', b.doing.main?.last.slice(2) ?? 'No steps yet.', null)}
-          {b.agents.map(agent)}
-        </Box>,
-      )}
-
-      {b.goals.length > 0 &&
-        block(
-          'Goals',
-          `${done} of ${b.goals.length} done`,
-          <Box flexDirection="column">
-            <Progress label="Goals" value={done} max={b.goals.length} color={INK.leaf} valueText={`${done} of ${b.goals.length}`} />
-            {b.goals.slice(-8).map((g, i) => {
-              const [mark, color, word] = goalWord(g.status)
-
-              return (
-                <Box justifyContent="space-between" gap={1}>
-                  <Box gap={1}>
-                    <Text color={color}>{mark}</Text>
-                    <Text color={g.status === 'completed' ? INK.dim : INK.text} bold={g.status === 'in_progress'} wrap="truncate-end">
-                      {Math.max(0, b.goals.length - 8) + i + 1}. {g.text}
-                    </Text>
-                  </Box>
-                  {say(word, color)}
-                </Box>
-              )
-            })}
-          </Box>,
-        )}
-
-      {errors.length > 0 &&
-        block(
-          'Errors',
-          `${b.problems.length} this session`,
-          <Box flexDirection="column">
-            {errors.slice(-4).map(one => (
-              <Box justifyContent="space-between" gap={1}>
-                <Box gap={1}>
-                  <Text color={INK.red}>✗</Text>
-                  <Text color={INK.text} wrap="truncate-end">
-                    {one.text}
-                  </Text>
-                </Box>
-                {one.times > 1 && dim(`×${one.times}`)}
-              </Box>
-            ))}
-            {errors.length > 4 && dim(`and ${errors.length - 4} more`)}
-            <Box justifyContent="flex-end">
-              {link('clear', 'Clear errors', act.clear, INK.dim)}
-            </Box>
-          </Box>,
-          INK.red,
-        )}
-
       {receipt &&
         block(
           'Skill summary',
@@ -577,26 +679,6 @@ export function draw(
             {Object.entries(receipt.tokens).map(([model, t]) => dim(`${model}: ${count(total(t))} tokens (estimate)`))}
           </Box>,
         )}
-
-      {b.changes.length > 0 &&
-        block(
-          'File changes',
-          plural(b.changes.length, 'file'),
-          <Box flexDirection="column">
-            {b.changes.slice(-6).map(c => (
-              <Box justifyContent="space-between" gap={1}>
-                <Text color={INK.text} wrap="truncate-start">
-                  {short(c.file.replace(`${b.cwd}/`, ''))}
-                </Text>
-                <Box gap={1} flexShrink={0}>
-                  <Text color={INK.green}>+{c.added}</Text>
-                  <Text color={INK.red}>−{c.removed}</Text>
-                </Box>
-              </Box>
-            ))}
-          </Box>,
-        )}
-
       {b.shot.target !== '' &&
         block(
           'Before and after',
@@ -679,14 +761,48 @@ export function draw(
               ))}
           </Box>,
         )}
-
       {quiet.length > 0 && dim(`Nothing yet in: ${quiet.join(', ')}.`)}
       {b.shot.target === '' && dim('Screenshots before and after: /ideas-shot followed by a page or file.')}
         </Box>
       )}
+    </Box>
+  )
+
+  return (
+    <Box flexDirection="column" gap={1} paddingX={1} paddingY={1} backgroundColor={INK.page} minHeight={e.props.scroll?.bodyRows}>
+      {controls}
+      {Svg && <Svg source={chatSvg({ project, marks, mood })} width={placement === 'full' ? 500 : undefined} alt={`${project}: ${moodWord}. ${b.worked} steps worked, ${b.failed} failed.`} />}
+      <Box flexDirection="column">
+        <Text bold color={moodColor}>{`● ${moodWord}${b.busy && latest && latest.at > 0 ? ` for ${minutes(now - latest.at)}` : ''}`}</Text>
+        <Text bold size="title" color={INK.text} maxLines={3}>
+          {latest ? latest.text : 'Ask for something and this panel will follow it.'}
+        </Text>
+        {first && first !== latest && (
+          <Text color={INK.dim} maxLines={2}>
+            {`Started with: ${first.text}`}
+          </Text>
+        )}
+        {dim([project, b.branch && `branch ${b.branch}`, b.model.replace(/^claude-/, '').replace(/-\d{8}$/, ''), b.startedAt > 0 && `open ${minutes(now - b.startedAt)}`].filter(Boolean).join(' · '))}
+      </Box>
+
+      {placement === 'full' && e.props.bodyColumns >= 110 ? (
+        <Box gap={2} alignItems="flex-start">
+          <Box flexDirection="column" width="58%">
+            {story}
+          </Box>
+          <Box flexDirection="column" width="40%">
+            {around}
+          </Box>
+        </Box>
+      ) : (
+        <Box flexDirection="column" gap={1}>
+          {story}
+          {around}
+        </Box>
+      )}
 
       {Svg && <Svg source={vineSvg()} alt="a vine" />}
-      {dim('Saved copies stay in your project folder. Works with Claude Code, Gemini CLI and Codex.')}
+      {dim('Only about this chat. Everything stays on your computer.')}
     </Box>
   )
 }

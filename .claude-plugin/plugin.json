@@ -1,9 +1,11 @@
 {
   "name": "keep-my-ideas",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "types": "./types/index.d.ts",
   "license": "MIT",
   "description": "Notices when the agent changes your ideas, shows what changed, and lets you restore yours.",
-  "author": { "name": "ZStorm-7" },
+  "author": {
+    "name": "ZStorm-7"
+  },
   "repository": "https://github.com/ZStorm-7/keep-my-ideas"
 }

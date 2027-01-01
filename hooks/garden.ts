@@ -115,3 +115,30 @@ export const badgeSvg = (needs: boolean): string => {
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 44 44"><style>.ring{transform-origin:22px 22px;animation:ring 1.8s ease-out infinite}.pop{transform-origin:22px 22px;animation:pop .4s cubic-bezier(.2,1.6,.4,1) both}.tick{animation:tick .5s .25s ease-out both}@keyframes ring{from{transform:scale(1);opacity:.9}to{transform:scale(1.45);opacity:0}}@keyframes pop{from{transform:scale(.3)}to{transform:scale(1)}}@keyframes tick{from{stroke-dashoffset:30}to{stroke-dashoffset:0}}@media (prefers-reduced-motion:reduce){.ring,.pop,.tick{animation:none}}</style>${mark}</svg>`
 }
+
+const plain = (text: string): string => text.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)
+
+/** This chat as one vine: a leaf for each recent step, and a tip that shows how it is doing. Grows from left to right. */
+export const chatSvg = ({ project, marks, mood }: { project: string; marks: string; mood: string }): string => {
+  const steps = marks.slice(-24).split('').filter(Boolean)
+  const at = (i: number) => ({ x: 34 + i * 17.5, y: 70 + Math.sin(i / 2.2) * 9 })
+  const end = at(steps.length)
+  const stem = Array.from({ length: steps.length + 1 }, (_, i) => `${i === 0 ? 'M' : 'L'}${at(i).x.toFixed(1)} ${at(i).y.toFixed(1)}`).join(' ')
+  const leaf = (mark: string, i: number): string => {
+    const { x, y } = at(i)
+    const up = i % 2 === 0 ? -1 : 1
+    const color = mark === 'x' ? '#a9683c' : mark === '-' ? '#a9b8a6' : i % 3 === 0 ? '#5fa97a' : '#3f8a5c'
+
+    return `<path class="leaf" style="animation-delay:${(i * 0.03).toFixed(2)}s" fill="${color}" d="M${x.toFixed(1)} ${y.toFixed(1)}q${6} ${up * 17} 17 ${up * 16}q-1 ${up * -15} -17 ${up * -16}z"/>`
+  }
+  const tip =
+    mood === 'needs'
+      ? '<circle class="glow" r="17" fill="#f1b54a" opacity=".3"/><path fill="#eaa632" d="M0-12C11-8 11 7 0 12C-11 7-11-8 0-12z"/>'
+      : mood === 'stuck'
+        ? '<path fill="#a9683c" d="M0 0q-4 16 7 22q7-14-7-22zM0 0q14 4 20 16q-15 1-20-16z"/>'
+        : mood === 'ready'
+          ? `${[0, 72, 144, 216, 288].map(a => `<ellipse cy="-9" rx="6" ry="9" fill="#f3a9c2" transform="rotate(${a})"/>`).join('')}<circle r="5" fill="#eaa632"/>`
+          : '<path fill="none" stroke="#3f8a5c" stroke-width="3" stroke-linecap="round" d="M0 0q16-2 15 9q-3 9-10 4"/><path class="bud" fill="#5fa97a" d="M0 0q-2-16 9-19q5 13-9 19z"/>'
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 112" width="500"><style>.leaf{animation:in .5s cubic-bezier(.2,1.6,.4,1) both;transform-box:fill-box;transform-origin:center}.tip{animation:sway 4s ease-in-out infinite;transform-box:fill-box;transform-origin:left center}.glow{animation:glow 2s ease-in-out infinite;transform-box:fill-box;transform-origin:center}@keyframes in{from{opacity:.2;transform:scale(.3)}}@keyframes sway{50%{transform:rotate(7deg)}}@keyframes glow{50%{opacity:.1;transform:scale(1.35)}}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style><defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#dcefdb"/><stop offset="1" stop-color="#f7fbf1"/></linearGradient></defs><rect width="500" height="112" rx="16" fill="url(#g)"/><path d="M0 92Q120 74 250 88T500 82V96Q500 112 484 112H16Q0 112 0 96z" fill="#c9e2c0"/><text x="20" y="27" font-family="system-ui,sans-serif" font-size="15" font-weight="650" fill="#173a26">${plain(project.slice(0, 44))}</text><path d="${stem}" fill="none" stroke="#3f8a5c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${steps.map(leaf).join('')}<g transform="translate(${end.x.toFixed(1)} ${end.y.toFixed(1)})"><g class="tip">${tip}</g></g></svg>`
+}

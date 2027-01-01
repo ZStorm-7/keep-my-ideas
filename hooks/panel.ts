@@ -1,5 +1,5 @@
 // Plain functions the panel uses. Nothing here touches the engine.
-import type { Board, Tokens } from '../types'
+import type { Board, Request, Tokens } from '../types'
 
 export const EMPTY: Board = {
   cwd: '',
@@ -37,6 +37,14 @@ export const EMPTY: Board = {
   failed: 0,
   lastWorked: '',
   lastFailed: '',
+  requests: [],
+  kinds: {},
+  model: '',
+  branch: '',
+  startedAt: 0,
+  contextTokens: 0,
+  contextWindow: 0,
+  hidden: false,
 }
 
 const SECRETS: [RegExp, string][] = [
@@ -93,7 +101,7 @@ export const tokenLine = (t: Tokens): string =>
   `in ${count(t.input)} · out ${count(t.output)} · cached ${count(t.cacheRead)}`
 
 export const minutes = (ms: number): string =>
-  ms < 60_000 ? `${Math.max(0, Math.round(ms / 1000))}s` : `${Math.round(ms / 60_000)}m`
+  ms < 60_000 ? `${Math.max(0, Math.round(ms / 1000))}s` : ms < 3_600_000 ? `${Math.round(ms / 60_000)}m` : `${Math.floor(ms / 3_600_000)}h ${Math.floor((ms % 3_600_000) / 60_000)}m`
 
 export const limitName = (kind: string): string =>
   kind === 'five_hour' ? '5-hour' : kind === 'seven_day' ? 'weekly' : kind.replace(/_/g, ' ')
@@ -210,6 +218,102 @@ export const lineDiff = (before: string, after: string): { added: number; remove
   }
 
   return { added, removed: [...left.values()].reduce((sum, n) => sum + n, 0) }
+}
+
+/** What sort of step a tool call is, in the panel's words. */
+export const kindOf = (tool: string): string =>
+  /^(Read|Grep|Glob|LS|NotebookRead)$/.test(tool)
+    ? 'looked'
+    : /^(Edit|Write|MultiEdit|NotebookEdit)$/.test(tool)
+      ? 'edited'
+      : /^(Bash|BashOutput|PowerShell)$/.test(tool)
+        ? 'ran'
+        : /^(WebSearch|WebFetch)$/.test(tool)
+          ? 'web'
+          : /^(Agent|Task|Workflow)$/.test(tool)
+            ? 'helpers'
+            : 'other'
+
+/** What the person typed, or '' for a command or a notice from the app. */
+export const askedText = (text: string): string => {
+  const said = text.trim()
+
+  return said === '' || /^[/<[]/.test(said) ? '' : short(said, 140)
+}
+
+export type StepResult = { tool: string; path: string; done: boolean; failed: boolean; what: string }
+
+/** One step's effect on the chat's story. Everything in the panel that counts steps goes through here. */
+export const stepInto = (b: Board, step: StepResult): Board => {
+  const last = b.requests[b.requests.length - 1]
+  const edited = step.done && step.path !== '' && kindOf(step.tool) === 'edited'
+  const requests = last
+    ? [
+        ...b.requests.slice(0, -1),
+        {
+          ...last,
+          worked: last.worked + (step.done ? 1 : 0),
+          failed: last.failed + (step.failed ? 1 : 0),
+          files: edited && !last.files.includes(step.path) ? [...last.files, step.path].slice(-20) : last.files,
+        },
+      ]
+    : b.requests
+  const kind = kindOf(step.tool)
+
+  return {
+    ...b,
+    requests,
+    kinds: { ...b.kinds, [kind]: (b.kinds[kind] ?? 0) + 1 },
+    worked: b.worked + (step.done ? 1 : 0),
+    failed: b.failed + (step.failed ? 1 : 0),
+    lastWorked: step.done ? short(step.what, 60) : b.lastWorked,
+    lastFailed: step.failed ? short(step.what, 60) : b.lastFailed,
+  }
+}
+
+export const askInto = (b: Board, text: string, at: number): Board => {
+  const open: Request = { id: `r${(Number(b.requests[b.requests.length - 1]?.id.slice(1)) || 0) + 1}`, text, at, endedAt: 0, worked: 0, failed: 0, files: [], state: 'working' }
+
+  return { ...b, asked: short(text, 60), requests: [...b.requests.map(r => (r.state === 'working' ? { ...r, endedAt: at, state: 'done' as const } : r)), open].slice(-30) }
+}
+
+export const endRequest = (b: Board, state: Request['state'], at: number): Board => ({
+  ...b,
+  requests: b.requests.map((r, i) => (i === b.requests.length - 1 && r.state === 'working' ? { ...r, state, endedAt: at } : r)),
+})
+
+type Row = { role: string; text: string; toolUses: { tool: string; input: Record<string, unknown>; text?: string; isError?: true }[]; toolResults?: unknown[] }
+
+/** Reads the chat so far, for one that began before the panel was watching (a resumed chat, or an update). */
+export const storyFrom = (b: Board, rows: readonly Row[]): Board => {
+  let now = b
+  for (const row of rows) {
+    if (row.role === 'user') {
+      const text = (row.toolResults?.length ?? 0) > 0 ? '' : askedText(row.text)
+      if (text !== '') now = askInto(now, text, 0)
+      continue
+    }
+    for (const use of row.toolUses) {
+      const path = String(use.input.file_path ?? use.input.notebook_path ?? '')
+      const declined = use.isError === true && isDeclined(use.text)
+      const failed = use.isError === true && !declined
+      const what = describe(use.tool, use.input)
+      now = stepInto(now, { tool: use.tool, path, done: use.isError !== true, failed, what })
+      const main = now.doing.main
+      now = {
+        ...now,
+        activity: [...now.activity, short(`${declined ? '⊘' : failed ? '✗' : '✓'} ${what}`)].slice(-30),
+        doing: { ...now.doing, main: { last: short(`${failed ? '✗' : '✓'} ${what}`), calls: (main?.calls ?? 0) + 1, marks: `${main?.marks ?? ''}${declined ? '-' : failed ? 'x' : '+'}`.slice(-24) } },
+      }
+      if (use.isError !== true && kindOf(use.tool) === 'edited' && path !== '') {
+        const diff = lineDiff(String(use.input.old_string ?? ''), String(use.input.new_string ?? use.input.content ?? use.input.new_source ?? ''))
+        const was = now.changes.find(c => c.file === path) ?? { file: path, added: 0, removed: 0, edits: 0 }
+        now = { ...now, changes: [...now.changes.filter(c => c.file !== path), { file: path, added: was.added + diff.added, removed: was.removed + diff.removed, edits: was.edits + 1 }].slice(-20) }
+      }
+    }
+  }
+
+  return now.requests.length === 0 ? now : { ...now, requests: now.requests.map((r, i) => (r.state === 'working' && (i < now.requests.length - 1 || !b.busy) ? { ...r, state: 'done' as const } : r)) }
 }
 
 const BARS = '▁▂▃▄▅▆▇█'

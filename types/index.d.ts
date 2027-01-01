@@ -37,6 +37,18 @@ export type Shot = {
 
 export type Codex = { sessions: number; models: Record<string, Tokens>; limits: Limit[] }
 
+/** One thing the person asked in this chat, and what came of it. Times are 0 when the panel was not there to see. */
+export type Request = {
+  id: string
+  text: string
+  at: number
+  endedAt: number
+  worked: number
+  failed: number
+  files: string[]
+  state: 'working' | 'done' | 'stopped' | 'failed'
+}
+
 /** What one running session says about itself, for the others to show. */
 export type Live = {
   id: string
@@ -90,6 +102,17 @@ export type Board = {
   failed: number
   lastWorked: string
   lastFailed: string
+  /** This chat's story: every request, newest last. */
+  requests: Request[]
+  /** How many steps of each kind: looked, edited, ran, web, helpers, other. */
+  kinds: Record<string, number>
+  model: string
+  branch: string
+  startedAt: number
+  contextTokens: number
+  contextWindow: number
+  /** The person closed the panel in this chat, so it stays closed until they ask. */
+  hidden: boolean
 }
 
 declare module 'claude-code' {
