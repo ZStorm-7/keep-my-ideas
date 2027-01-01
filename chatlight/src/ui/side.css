@@ -1,0 +1,55 @@
+/* The docked panel: the garden's paper and plants, in a column of cards. Colours and fonts come from look.css. */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { background: transparent; color: var(--text); font: 13.5px/1.45 'Shantell Sans', system-ui, sans-serif; overflow: hidden; user-select: none; -webkit-font-smoothing: antialiased; }
+button, select { font: inherit; color: inherit; border: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+
+#dock { height: 100%; display: flex; flex-direction: column; background: var(--bg); border-radius: 18px 0 0 18px; border-left: 3px solid var(--leaf); animation: slide .35s cubic-bezier(.2, .9, .25, 1); }
+@keyframes slide { from { transform: translateX(40px); opacity: 0; } }
+header { display: flex; gap: 6px; padding: 10px 10px 6px; align-items: center; }
+#chats { flex: 1; min-width: 0; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 5px 8px; text-overflow: ellipsis; }
+header button, .buttons button { background: var(--card); border: 1.5px solid var(--green); border-radius: 10px; padding: 4px 10px; font-weight: 650; transition: transform .15s; }
+header button:hover, .buttons button:hover { transform: translateY(-1px); }
+header button:active, .buttons button:active { transform: scale(.96); }
+#body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 4px 10px 16px; display: flex; flex-direction: column; gap: 10px; }
+#urgent { background: var(--pink); border: 1.5px solid var(--stuck); border-radius: 12px; padding: 8px 12px; font-weight: 700; text-align: left; flex: none; }
+#chat { display: flex; flex-direction: column; gap: 10px; }
+#empty { color: var(--dim); padding: 20px 8px; text-align: center; }
+.card { background: var(--card); border-radius: 18px; padding: 14px; flex: none; }
+.butter { background: var(--butter); } .blue { background: var(--blue); } .hero { background: var(--mint); }
+h1 { font: 19px/1.25 var(--serif); margin: 8px 0 2px; overflow-wrap: anywhere; }
+h2 { font: 15px var(--serif); display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+h2 small { font: 12px 'Shantell Sans', system-ui, sans-serif; color: var(--dim); }
+p { overflow-wrap: anywhere; }
+.soft { color: var(--dim); font-size: 12.5px; }
+.bad { color: var(--stuck); font-size: 12.5px; margin-top: 4px; }
+#why { margin-top: 6px; font-weight: 650; }
+.pill { display: inline-block; background: var(--card); border-radius: 12px; padding: 2px 10px; font-weight: 700; font-size: 12px; }
+.pill::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--tone); margin-right: 6px; }
+.needs-you { --tone: var(--needs); } .stuck { --tone: var(--stuck); } .working { --tone: var(--working); } .done { --tone: var(--done); } .idle { --tone: var(--idle); }
+.working.pill::before { animation: beat 1.6s ease-in-out infinite; }
+@keyframes beat { 50% { opacity: .35; } }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+#vine { display: block; width: 100%; height: 44px; }
+#vine .stem { fill: none; stroke: var(--stem); stroke-width: 1.8; stroke-linecap: round; }
+#vine .ok { fill: var(--leaf); stroke: var(--stem); } #vine .dry { fill: var(--dry); stroke: var(--stem); }
+#vine .new { animation: pop .5s cubic-bezier(.2, 1.6, .4, 1); transform-box: fill-box; transform-origin: center; }
+@keyframes pop { from { transform: scale(0); } }
+ul { list-style: none; } li { padding: 3px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; } li:first-child { border: 0; }
+.limit { margin-top: 8px; font-size: 12.5px; }
+.limit span { display: flex; justify-content: space-between; gap: 8px; }
+.limit progress { appearance: none; width: 100%; height: 8px; display: block; }
+.limit progress::-webkit-progress-bar { background: var(--card); border-radius: 8px; }
+.limit progress::-webkit-progress-value { background: var(--green); border-radius: 8px; }
+#toast { position: fixed; left: 12px; right: 12px; bottom: 12px; background: var(--green); color: var(--on-green); border-radius: 12px; padding: 8px 12px; opacity: 0; transform: translateY(12px); transition: .25s; pointer-events: none; text-align: center; }
+#toast.on { opacity: 1; transform: none; }
+
+/* Folded: a small tab at the edge. */
+#tab { display: none; width: 100%; height: 100%; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: var(--green); color: var(--on-green); border-radius: 14px 0 0 14px; font-weight: 700; font-size: 12.5px; animation: slide .3s; }
+#tab span { writing-mode: vertical-rl; transform: rotate(180deg); }
+#tab i { width: 8px; height: 8px; border-radius: 50%; background: var(--tone, var(--leaf)); animation: beat 1.8s ease-in-out infinite; }
+body.folded #tab { display: flex; }
+body.folded #dock { display: none; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

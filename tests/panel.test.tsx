@@ -3,6 +3,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import { EMPTY, describe, goalsFrom, grouped, redact, short, storyFrom, wordDiff } from '../hooks/panel'
 import { measure, wrap } from '../hooks/ink'
 import * as sheet from '../hooks/sheet'
+import { backdrop, SHADES } from '../hooks/look'
 
 const PANE = {
   plugin: 'keep-my-ideas',
@@ -115,7 +116,7 @@ const unfold = async ($: any) => {
 const text = async (ui: any) => {
   const words = (await ui.findAll({ type: 'Text' })).map((t: any) => t.text)
   // A picture without a height is empty until it loads, and a redraw would throw the reader back to the top.
-  expect((await ui.findAll({ type: 'Svg' })).every((p: any) => p.props.height > 0)).toBe(true)
+  expect((await ui.findAll({ type: 'Svg' })).every((p: any) => p.props.height > 0 && p.props.width > 0)).toBe(true)
   const pictures = (await ui.findAll({ type: 'Svg' })).map((p: any) => p.props.alt)
 
   return [...pictures, ...words].join('\n')
@@ -490,6 +491,20 @@ test('the panel beside the chat has a shape of its own, and the leafy window is 
   const props = { scene: 'garden', glass: { blur: 3, opacity: 0.84 } }
   const ours = await $.ui.mount({ plugin: 'keep-my-ideas', ...scene, props: { ...props, plugin: 'keep-my-ideas' } } as never)
   expect(await ours.find({ type: 'Svg' })).not.toBe(undefined)
+
+  // Words lie over the leaves, so every leaf colour must leave even the quietest words readable.
+  const light = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
+  }
+  const contrast = (a: string, b: string) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05)
+  for (const [words, shades] of [['#55624f', SHADES.light], ['#aab69e', SHADES.dark]] as const) {
+    for (const shade of Object.values(shades)) expect(contrast(words, shade)).toBeGreaterThan(4.5)
+  }
+  for (const leaving of [false, true]) {
+    expect(backdrop(leaving).length < 55_000).toBe(true)
+    expect(backdrop(leaving)).not.toMatch(/NaN|undefined/)
+  }
 })
 
 test('pictures stay small enough to send, and words the fonts lack still show', () => {

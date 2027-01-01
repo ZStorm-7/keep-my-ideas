@@ -72,6 +72,7 @@ function view(chats, limits, now) {
     return {
       id: c.id, turn: c.turnStart || 0, steps: (c.steps || []).slice(-24), source: c.source, tool: c.tool || '', resume: c.resume || '', thread: c.thread || '', entry: c.entry || '', title: c.title || c.asked || c.project, project: c.project, cwd: c.cwd, asked: c.asked,
       model: c.model, state, why, quietMs: Math.max(0, now - c.last), tookMs: c.turnStart ? Math.max(0, c.last - c.turnStart) : 0,
+      files: [...(c.files || [])].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([file]) => baseName(file)),
       worked: c.worked, failed: c.failed, lastWorked: c.lastWorked, lastError: c.lastError, tokens, context: c.context,
     }
   })

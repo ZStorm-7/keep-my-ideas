@@ -1,6 +1,6 @@
 # Add another AI tool
 
-Chatlight reads Claude Code, Codex and Gemini CLI by itself. Any other tool can appear in the garden by keeping one small JSON file for each chat in `~/.chatlight/chats/`. Nothing needs to be installed.
+Chatlight reads Claude Code, Codex and Gemini CLI by itself. For Cursor, GitHub Copilot CLI and OpenCode there are ready-made connectors: `python3 scripts/chatlight.py --setup cursor` (or `copilot`, `opencode`). Any other tool can appear in the garden by keeping one small JSON file for each chat in `~/.chatlight/chats/`. Nothing needs to be installed.
 
 ```json
 {

@@ -1,4 +1,4 @@
-import { garden } from './sheet'
+import { backdrop, FALL_MS, LEAFY, LEAVING } from './look'
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
@@ -301,6 +301,7 @@ async function tick($: EngineInterface) {
   try {
     beat += 1
     await own($).catch(() => {})
+    await follow($).catch(() => {})
     await refreshAgents($).catch(() => {})
     if (beat % 3 === 0) await refreshLive($).catch(() => {})
     // A heartbeat, so the others know this session is still open.
@@ -335,12 +336,24 @@ async function seat($: EngineInterface, to: Seat) {
   if (!opened.isPlaced) $.ui.toast(short(`The panel could not open here. ${opened.reason}`, 200))
 }
 
-/** The garden behind the whole window, which reaches the tab row and the edges the panel cannot draw on. It tints the chat
- *  too and takes the place of any other look, so it is there only for a person who pressed for it. */
+/** The leafy window: garden colours and vines over the whole app. It takes the place of any other look, so it is there
+ *  only for a person who pressed for it. Clearing it lets the leaves fall before the look is taken off. */
 async function grow($: EngineInterface, wanted: boolean) {
-  const out = wanted ? await $.theme.set({ backdrop: { scene: 'garden', glass: { blur: 1, opacity: 0.8 } } }) : await $.theme.clear()
   await change($, now => ({ ...now, garden: wanted }))
-  if (wanted && !out.isDrawn) $.ui.toast(short(`The garden could not be drawn here. ${out.reason}`, 200))
+  if (!wanted) {
+    await $.theme.set(LEAVING).catch(() => {})
+    $.clock.after(FALL_MS, () => void read($, board).then(now => (now.garden ? undefined : $.theme.clear())).catch(() => {}))
+
+    return
+  }
+  const out = await $.theme.set(LEAFY)
+  if (!out.isDrawn) $.ui.toast(short(`The leafy window could not be drawn here. ${out.reason}`, 200))
+}
+
+/** The choice is one for all chats: each open one follows it. */
+async function follow($: EngineInterface) {
+  const wanted = (await $.store.get('garden')) === true
+  if (wanted !== (await read($, board)).garden) await grow($, wanted)
 }
 
 async function hide($: EngineInterface) {
@@ -388,7 +401,7 @@ export const register: Register = on => {
     if (e.props.plugin !== 'keep-my-ideas' || e.surface !== 'desktop') return next(e)
     const { Svg } = $.ui.resolve(e)
 
-    return <Svg source={garden()} alt="Leaves" isInteractive />
+    return <Svg source={backdrop(e.props.scene === 'garden-leaving')} alt="Leaves" isInteractive />
   })
 
   on('session.attach', async ($, e, next) => {
@@ -450,6 +463,13 @@ export const register: Register = on => {
       await seat($, asked)
 
       return { text: asked === 'full' ? 'The panel fills the window. Press Escape to come back.' : 'Panel moved.' }
+    }
+    if (asked === 'leaves') {
+      const wanted = !(await read($, board)).garden
+      await $.store.set('garden', wanted)
+      await grow($, wanted)
+
+      return { text: wanted ? 'The leaves are growing, in every chat. /ideas-panel leaves clears them.' : 'Clearing the leaves.' }
     }
     if (asked === 'hide') {
       await hide($)
@@ -604,7 +624,13 @@ export const register: Register = on => {
       clear: () => change($, now => ({ ...now, problems: [] })),
       refresh: () => refreshIdeas($),
       seat: to => seat($, to),
-      hide: () => hide($),
+      hide: async () => {
+        await hide($)
+        // The app closes its side column only when a person closes a tab; a plugin cannot do it for them.
+        if ((e.props as { placement?: string }).placement !== 'full') {
+          $.ui.toast('Panel hidden. The empty column is the app’s: close it with the button at the top right. Next time, the ✕ on the tab does both.')
+        }
+      },
       grow: async wanted => {
         await $.store.set('garden', wanted)
         await grow($, wanted)

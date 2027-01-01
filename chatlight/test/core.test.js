@@ -320,3 +320,27 @@ test('Gemini: waiting for permission names the step, not a plan', () => {
   assert.equal(chat.state, 'needs-you')
   assert.match(chat.why, /^Needs your OK: .*npm test/)
 })
+
+test('the side panel sits on the right edge, whole when open and a small tab when folded', () => {
+  const { place } = require('../src/core/dock')
+  const area = { x: 100, y: 30, width: 1440, height: 870 }
+  assert.deepEqual(place(area, {}), { x: 1240, y: 30, width: 300, height: 870 })
+  assert.deepEqual(place(area, { wide: true }), { x: 1140, y: 30, width: 400, height: 870 })
+  assert.deepEqual(place(area, { folded: true }), { x: 1506, y: 401, width: 34, height: 128 })
+})
+
+test('the OpenCode connector writes a chat Chatlight can read', async () => {
+  const { tracker } = await import('../../scripts/connect/opencode.js')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-'))
+  const note = tracker(dir, '/x/shop')
+  const send = (type, data = {}) => note({ type, data: { sessionID: 'ses_1', ...data } })
+  send('session.inbox.enqueued', { item: { type: 'user', payload: { text: 'fix the cart' } } })
+  send('session.tool.input.started', { callID: 'a', name: 'bash' })
+  send('session.tool.failed', { callID: 'a', error: { message: 'exit 1' } })
+  send('permission.asked')
+  const others = require('../src/core/others')
+  const [chat] = view(others.scan(dir, Date.now()), [], Date.now()).chats
+  assert.deepEqual([chat.tool, chat.state, chat.asked, chat.project, chat.failed, chat.lastError], ['OpenCode', 'needs-you', 'fix the cart', 'shop', 1, 'bash: exit 1'])
+  send('session.deleted')
+  assert.equal(others.scan(dir, Date.now()).length, 0)
+})

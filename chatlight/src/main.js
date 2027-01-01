@@ -13,6 +13,7 @@ const { alerts, summary } = require('./core/alerts')
 const { jump } = require('./core/jump')
 const { report, dayOf } = require('./core/week')
 const autohide = require('./core/autohide')
+const dock = require('./core/dock')
 
 const DEMO = process.argv.includes('--demo')
 const BAR = { width: 660, height: 74 } // the vines, below the menu bar band the strip covers
@@ -21,8 +22,9 @@ const MARGIN = 24 // room for the shadow and the bounce
 const THEMES = ['light', 'dark', 'system']
 
 let win, tray, last
+let side // the panel docked at the edge, when it is wanted
 const feed = [] // what changed since the strip started, newest first
-const defaults = { notify: true, sound: true, sfx: true, privacy: false, pinned: [], muted: [], snoozeUntil: 0, autoStart: false, autoHide: true, peek: false, bud: true, weekNote: 0, theme: 'light', look: 0, picked: {}, herbarium: [], away: {} }
+const defaults = { notify: true, sound: true, sfx: true, privacy: false, pinned: [], muted: [], snoozeUntil: 0, autoStart: false, autoHide: true, peek: false, bud: true, weekNote: 0, theme: 'light', look: 0, picked: {}, herbarium: [], away: {}, dock: false, dockFolded: false, dockWide: false }
 let settings = { ...defaults }
 let firstStart = false
 
@@ -167,6 +169,7 @@ async function look() {
   last = next
   greetTheWeek(now)
   send('state', { ...next, settings, keepOpen })
+  tellSide()
   tray?.setToolTip(`Chatlight: ${next.counts.needsYou} need you, ${next.counts.stuck} stuck, ${next.counts.working} working`)
 }
 
@@ -210,6 +213,36 @@ const memo = {}
 
 const send = (name, value) => {
   if (win && !win.isDestroyed()) win.webContents.send(name, value)
+}
+
+const sendSide = (name, value) => {
+  if (side && !side.isDestroyed()) side.webContents.send(name, value)
+}
+const tellSide = () => last && sendSide('state', { ...last, settings })
+
+/** Makes the side panel match the settings: gone, folded to its tab, or open. */
+function docked() {
+  if (!settings.dock) {
+    if (side && !side.isDestroyed()) side.destroy()
+    side = null
+    return
+  }
+  const area = (home ? screen.getAllDisplays().find(d => d.id === home.id) : null)?.workArea || screen.getPrimaryDisplay().workArea
+  const bounds = dock.place(area, { folded: settings.dockFolded, wide: settings.dockWide })
+  if (side && !side.isDestroyed()) return side.setBounds(bounds)
+  side = new BrowserWindow({
+    ...bounds, frame: false, transparent: true, resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false,
+    alwaysOnTop: true, skipTaskbar: true, hasShadow: false, show: false, ...(process.platform === 'darwin' ? { type: 'panel' } : {}), acceptFirstMouse: true,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false },
+  })
+  side.setAlwaysOnTop(true, 'floating')
+  side.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
+  side.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  side.webContents.on('will-navigate', e => e.preventDefault())
+  side.webContents.on('did-finish-load', tellSide)
+  side.webContents.on('render-process-gone', () => setTimeout(() => side && !side.isDestroyed() && side.webContents.reload(), 500))
+  side.once('ready-to-show', () => side.showInactive())
+  side.loadFile(path.join(__dirname, 'ui', 'side.html'))
 }
 
 /** Full size from the start, and never resized: a window that changes size in the middle of a motion tears. */
@@ -293,6 +326,7 @@ function menu() {
     { label: 'Show or hide the strip', click: showOrHide },
     toggle('Tuck away when the cursor leaves', 'autoHide'),
     toggle('Show a plant under the notch', 'bud'),
+    toggle('Side panel', 'dock'),
     toggle('Peek when a chat needs me', 'peek'),
     { type: 'separator' },
     toggle('Notifications', 'notify'),
@@ -327,11 +361,13 @@ function act(name, value) {
     // Claude answers a link to an archived chat with its main screen, so say what is going on instead.
     if (chat.source === 'claude' && desktop.records()?.get(chat.id)?.archived) {
       send('jumped', { found: false, archived: true })
+      sendSide('jumped', { found: false, archived: true })
       return void tick()
     }
     jump(chat, link => shell.openExternal(link)).then(found => {
       if (!found && chat.resume) clipboard.writeText(chat.resume)
       send('jumped', { found, copied: !found && Boolean(chat.resume) })
+      sendSide('jumped', { found, copied: !found && Boolean(chat.resume) })
       if (found && settings.autoHide && !keepOpen) setMode('tucked')
     })
     return
@@ -344,9 +380,11 @@ function act(name, value) {
     send('state', { ...last, settings, keepOpen })
     return setMode(settings.autoHide ? 'tucked' : 'bar')
   }
-  if (name === 'toggle' && ['notify', 'sound', 'sfx', 'privacy', 'autoStart', 'autoHide', 'peek', 'bud'].includes(value)) {
+  if (name === 'toggle' && ['notify', 'sound', 'sfx', 'privacy', 'autoStart', 'autoHide', 'peek', 'bud', 'dock', 'dockFolded', 'dockWide'].includes(value)) {
     settings[value] = !settings[value]
     if (value === 'autoStart') app.setLoginItemSettings({ openAtLogin: settings.autoStart })
+    if (value === 'dock') settings.dockFolded = false
+    if (value.startsWith('dock')) docked()
   }
   // A second press ends the quiet hour early.
   if (name === 'snooze') settings.snoozeUntil = settings.snoozeUntil > Date.now() ? 0 : Date.now() + 3_600_000
@@ -382,6 +420,7 @@ function act(name, value) {
   save()
   if (tray) menu()
   send('state', { ...last, settings, keepOpen })
+  tellSide()
 }
 
 app.whenReady().then(() => {
@@ -428,12 +467,17 @@ app.whenReady().then(() => {
     win.showInactive()
     if (firstStart) setTimeout(() => show('bar', 6000), 1500) // say hello once, so you know where it lives
   })
-  const settle = () => !win.isDestroyed() && place()
+  const settle = () => {
+    if (win.isDestroyed()) return
+    place()
+    docked()
+  }
   for (const change of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(change, settle)
   powerMonitor.on('resume', () => {
     settle()
     tick()
   })
+  docked()
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'ui', process.platform === 'darwin' ? 'trayTemplate.png' : 'tray.png')))
   menu()
   globalShortcut.register('CommandOrControl+Shift+Space', () => {
@@ -442,8 +486,13 @@ app.whenReady().then(() => {
     show('panel', Infinity)
     win.focus()
   })
+  globalShortcut.register('CommandOrControl+Alt+Space', () => {
+    // Open it, or fold it to its tab if it is already open.
+    if (settings.dock && !settings.dockFolded) return act('toggle', 'dockFolded')
+    act('toggle', settings.dock ? 'dockFolded' : 'dock')
+  })
   ipcMain.on('act', (event, name, value) => {
-    if (event.sender === win.webContents) act(name, value)
+    if (event.sender === win.webContents || (side && !side.isDestroyed() && event.sender === side.webContents)) act(name, value)
   })
 })
 

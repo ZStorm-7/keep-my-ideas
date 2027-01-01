@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'">
+<title>Chatlight side panel</title>
+<link rel="stylesheet" href="look.css">
+<link rel="stylesheet" href="side.css">
+</head>
+<body class="open">
+<button type="button" id="tab" aria-label="Open the side panel"><i></i><span>Open panel</span></button>
+<main id="dock">
+  <header>
+    <select id="chats" aria-label="Which chat to show"></select>
+    <button type="button" id="wide" aria-label="Make the panel wider">⇔</button>
+    <button type="button" id="fold" aria-label="Fold the panel to the edge">Hide</button>
+  </header>
+  <div id="body">
+    <p id="empty">Start a chat in Claude, Codex, Gemini CLI or another connected tool, and it shows here.</p>
+    <button type="button" id="urgent" hidden></button>
+    <div id="chat" hidden>
+      <section class="card hero">
+        <span id="state" class="pill"></span>
+        <h1 id="title"></h1>
+        <p id="where" class="soft"></p>
+        <p id="why"></p>
+        <p id="quiet" class="soft"></p>
+        <div class="buttons"><button type="button" id="go">Go to the chat</button><button type="button" id="nudge">Copy a nudge</button></div>
+      </section>
+      <section class="card butter">
+        <h2>Steps <small id="tally"></small></h2>
+        <svg id="vine" viewBox="0 0 320 44" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <p id="worked" class="soft"></p>
+        <p id="error" class="bad"></p>
+      </section>
+      <section class="card" id="asked-card"><h2>What you asked</h2><p id="asked"></p></section>
+      <section class="card" id="files-card"><h2>Files it changed</h2><ul id="files"></ul></section>
+      <section class="card blue"><h2>Usage</h2><p id="tokens" class="soft"></p><div id="limits"></div></section>
+    </div>
+  </div>
+  <p id="toast" role="status"></p>
+</main>
+<script src="side.js"></script>
+</body>
+</html>

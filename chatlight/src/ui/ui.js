@@ -43,6 +43,7 @@ const ICONS = {
   drop: 'M12 3 q7 8 6 12 a6 6 0 0 1 -12 0 q-1 -4 6 -12z',
   flower: 'M12 12 m-2.2 0 a2.2 2.2 0 1 0 4.4 0 a2.2 2.2 0 1 0 -4.4 0 M12 9.8 q-4 -6 0 -7 q4 1 0 7 M14.2 12 q6 -4 7 0 q-1 4 -7 0 M12 14.2 q4 6 0 7 q-4 -1 0 -7 M9.8 12 q-6 4 -7 0 q1 -4 7 0',
   star: 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z',
+  side: 'M4 5h16v14H4z M14.5 5v14',
   folder: 'M3 6h6l2 2.5h10V19H3z',
   terminal: 'M4 5h16v14H4z M7.5 9.5l3 2.5-3 2.5 M12.5 15h4',
   down: 'M6 9l6 6 6-6',
@@ -588,6 +589,7 @@ $('stars').append(...Array.from({ length: 26 }, (_, i) => vine.draw('circle', { 
 
 // ---------- drawing everything ----------
 const TOOLS = [
+  ['dock', 'side', () => api.act('toggle', 'dock')],
   ['sfx', 'sound', () => api.act('toggle', 'sfx')],
   ['theme', 'dark', () => api.act('theme', THEMES[(THEMES.indexOf(state.settings.theme) + 1) % 3])],
   ['privacy', 'eye', () => api.act('toggle', 'privacy')],
@@ -655,6 +657,7 @@ function draw() {
   // The rest is only drawn while it can be seen, apart from once at the start so that the first opening is ready.
   if (mode !== 'panel' && ready) return
   ready = true
+  setTool('dock', 'side', s.dock ? 'Side panel is on' : 'Show the side panel', Boolean(s.dock))
   setTool('sfx', s.sfx ? 'sound' : 'mute', s.sfx ? 'Garden sounds are on' : 'Garden sounds are off', s.sfx)
   setTool('theme', s.theme, `Theme: ${s.theme}`)
   setTool('privacy', s.privacy ? 'hidden' : 'eye', s.privacy ? 'Chat text is hidden' : 'Hide chat text', s.privacy)

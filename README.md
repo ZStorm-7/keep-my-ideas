@@ -76,6 +76,25 @@ Use `setup codex` for Codex, then type `/hooks` inside Codex and trust the three
 | Codex | Yes | Refused; you run the command | No |
 | Anything else | Run `check`, or commit | Not guarded | No |
 
+The **Panel** column is the panel inside the app. For every tool, Chatlight has a side panel of its own, docked at the right edge of your screen.
+
+### Connect Cursor, Copilot or OpenCode to Chatlight
+With the copy in `~/keep-my-ideas`, run the one you use, then restart that tool:
+
+```bash
+python3 ~/keep-my-ideas/scripts/chatlight.py --setup cursor
+```
+
+```bash
+python3 ~/keep-my-ideas/scripts/chatlight.py --setup copilot
+```
+
+```bash
+python3 ~/keep-my-ideas/scripts/chatlight.py --setup opencode
+```
+
+These were written from each tool's documentation or released source and tested with sample events, not yet against the live tools. They only listen: none can block or change what the agent does.
+
 **DeepSeek** is a model, not an agent: use it inside Claude Code, Codex or OpenCode and you get that agent's row. DeepSeek itself was not tested. Gemini CLI 0.74.1 and Codex 0.180.0 were tested with a stand-in model, not a live one. `setup` writes this computer's paths into `.gemini/`, `.codex/` and `.agents/`, so don't commit those entries.
 
 ### Cursor, Copilot and other agents that read skills
@@ -135,7 +154,7 @@ Every Claude Code chat has its own panel, about that chat and nothing else. Open
 - **Your ideas:** the files you protect as potted plants. A changed idea moves to the top, with **Restore mine** and **Keep new**.
 - **Your other chats**, briefly, and under **More** every step, tokens by model and skills.
 
-**Size.** Buttons at its top make it fill the window, sit beside the chat, or leave the screen. Hidden, it stays hidden in that chat, and an **Open panel** bar above the message box brings it back in one press (so does `/ideas-panel`). **Leafy window** hangs vines behind the whole Claude window, chat included, until you press it again. It takes the place of any other look a plugin has set.
+**Size.** Buttons at its top make it fill the window, sit beside the chat, or leave the screen. The app keeps its side column open after **Hide**; the **✕** on the panel's tab closes both at once. Hidden, it stays hidden in that chat, and an **Open panel** bar above the message box brings it back in one press (so does `/ideas-panel`). **Leafy window** (or `/ideas-panel leaves`) gives the whole Claude app a garden look: soft green colours, and vines down the two edges that stay clear of the words. It follows you into every chat until you clear the leaves. It takes the place of any other look a plugin has set.
 
 - **Before and after:** screenshots of your page around UI changes. Turn it on with `/ideas-shot index.html` or `/ideas-shot http://localhost:3000` (`/ideas-shot off` to stop). Needs Chrome, Chromium or Edge. Pictures stay in `.keep-my-ideas/shots/` and can show anything on the page.
 - **Codex:** token counts and limits from the last 7 days, read from Codex's local logs. Not yet tried against a real Codex install.

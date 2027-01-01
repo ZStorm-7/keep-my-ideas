@@ -134,14 +134,14 @@ export function wayBack($: EngineInterface, e: RenderInput<'AbovePrompt'>, b: Bo
   const { Box, Text, Button } = elements
   const Svg = e.surface !== 'terminal' && 'Svg' in elements ? elements.Svg : undefined
   const [mood, color, word] = moodOf(b)
-  // A little wider than the box, so it is fitted down to fill it and never stops short.
-  const p = sheet.flag(e.props.bodyColumns * 8 + 8, word, mood)
+  // Stretched to fill its box; drawn near the box's real width so that the stretch is too small to see.
+  const p = sheet.flag(e.props.bodyColumns * 9.6, word, mood)
 
   return (
     <Box flexDirection="column">
       {Svg && b.pictureButtons ? (
         <Button key="open-panel" plain label="Open panel" onPress={open}>
-          <Svg source={p.source} width={p.width} height={p.height} alt={p.alt} />
+          <Svg source={p.source} width={sheet.FILL} height={p.height} alt={p.alt} />
         </Button>
       ) : (
         <Button key="open-panel" plain onPress={open}>
@@ -456,9 +456,10 @@ export function draw(
     const show = (p: Picture) => {
       tall += p.height + 14
 
-      // Always sized: a redraw swaps in new pictures, and one without a size has no height until it loads. The page would
-      // shrink for that moment and throw the reader back to the top.
-      return <Svg source={p.source} width={p.width} height={p.height} alt={p.alt} />
+      // Always given a height: a redraw swaps in new pictures, and one without a size has none until it loads, so the page
+      // would shrink and throw the reader back to the top. The width is the widest there is, which the app cuts down to the
+      // place the picture has, so it fills the panel however far its edge is dragged.
+      return <Svg source={p.source} width={sheet.FILL} height={p.height} alt={p.alt} />
     }
     const press = (key: string, words: string, look: 'filled' | 'outline' | 'chosen' | 'quiet', onPress: () => unknown) => {
       const p = sheet.button(words, look)
@@ -487,15 +488,15 @@ export function draw(
     const seats = (
       <Box justifyContent="space-between" alignItems="center" gap={1}>
         {b.pictureButtons && placement !== 'widget' ? press('garden', b.garden ? 'Clear the leaves' : 'Leafy window', 'outline', () => act.grow(!b.garden)) : <Box />}
-        <Box borderStyle="round" borderColor={C.stone} backgroundColor={C.stone}>
+        <Box gap={0.5}>
           {press('seat-full', 'Full', placement === 'full' ? 'chosen' : 'quiet', () => act.seat('full'))}
           {press('seat-side', 'Side', placement === 'full' || placement === 'widget' ? 'quiet' : 'chosen', () => act.seat('side'))}
           {press('seat-hide', 'Hide', 'quiet', act.hide)}
         </Box>
       </Box>
     )
-    // A column is about eight pixels. A little too wide is right: a picture is fitted down to its place, never stretched up.
-    const all = Math.max(240, Math.min(1400, Math.round((e.props.bodyColumns - 2) * 8)))
+    // A column is one character of the app's font, about nine pixels. Pictures are drawn for that and fitted to their place.
+    const all = Math.max(240, Math.min(1400, Math.round((e.props.bodyColumns - 2) * sheet.CELL)))
     const title = latest ? latest.text : 'Ask for something, and this panel will follow it'
 
     // The app's own minimize button makes the panel a small card; the panel itself no longer offers that.
@@ -512,8 +513,9 @@ export function draw(
     }
 
     const two = placement === 'full' && e.props.bodyColumns >= 100
-    const inner = placement === 'full' ? all : Math.max(232, all - 8) // beside the chat, the hedges take some of the width
-    const edge = all + 24 // the branch and the meadow there run the whole way across
+    // Beside the chat the hedges and the ground's own padding take 5.2 columns; the branch and meadow run the whole way.
+    const inner = placement === 'full' ? all : Math.max(220, Math.round((e.props.bodyColumns - 5.2) * sheet.CELL))
+    const edge = Math.max(240, Math.min(1400, Math.round(e.props.bodyColumns * sheet.CELL)))
     const left = two ? Math.round(all * 0.58) : inner
     const right = two ? Math.round(all * 0.4) : inner
     const count0 = b.worked + b.failed

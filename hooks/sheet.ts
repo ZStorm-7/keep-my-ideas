@@ -4,6 +4,11 @@ import { C, Sheet, measure, wrap } from './ink'
 export type Picture = { source: string; width: number; height: number; alt: string }
 const PAD = 18
 const f = (v: number): string => `${Math.round(v * 10) / 10}`
+/** How wide a picture asks to be: the most there is, so that it is always cut down to its place. */
+export const FILL = 4096
+/** One column of a panel, in pixels. */
+export const CELL = 8.8
+
 const done = (s: Sheet, height: number, alt: string): Picture => ({ source: s.done(height), width: s.width, height: Math.round(height), alt })
 
 // ---------- plants, drawn with a pen ----------
@@ -102,24 +107,6 @@ export const hedge = (side: 'left' | 'right', wanted: number): Picture => {
   s.add(`<path d="${stem}" fill="none" stroke="${C.dark}" stroke-width="2"/>${leaves.map((d, i) => `<path d="${d}" fill="${shades[i]}" ${pen}/>`).join('')}<path d="${petals}" fill="${side === 'left' ? '#fffef8' : '#f3c7d3'}" ${pen}/><path d="${hearts}" fill="#eebc52" ${pen}/>`)
 
   return (grown[side + long] = done(s, long, ''))
-}
-
-/** What can stand behind the whole window: leaves in the dark, or on paper in the app's light look. */
-let scene = ''
-export const garden = (): string => {
-  if (scene !== '') return scene
-  const plants = Array.from({ length: 21 }, (_, n) => {
-    const x = n * 80 + ((n * 37) % 30)
-    const way = (y: number) => x + Math.sin(y / 90 + n) * 16
-    const long = 1000 - ((n * 53) % 7) * 70
-    const fill = ['#4d7a45', '#6f9d5c', '#8db873'][n % 3]!
-    const rungs = Array.from({ length: Math.floor(long / 44) }, (_, i) => i * 44 + 20)
-
-    return `<path d="M${f(way(0))} 0${rungs.map(y => `L${f(way(y))} ${y}`).join('')}" fill="none" stroke="#35602f" stroke-width="3"/>${rungs.map((y, i) => leaf(way(y), y, i % 2 ? 35 : 145, 38, 11, fill)).join('')}`
-  }).join('')
-  scene = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice"><style>.g{fill:#1b2b19}@media (prefers-color-scheme:light){.g{fill:#dfe8cf}}</style><rect class="g" width="1600" height="1000"/>${plants}</svg>`
-
-  return scene
 }
 
 // ---------- shared pieces ----------
@@ -226,7 +213,9 @@ export const now = (width: number, { busy, step, marks, note, kinds }: { busy: b
       y += 46
     }
     if (kinds.length > 0) {
-      const across = Math.min(kinds.length, width > 520 ? 6 : 3)
+      // A tile needs about a hundred pixels for its word. Fewer than fit in one row go three to a row.
+      const fits = Math.floor((room + 8) / 104)
+      const across = kinds.length <= fits ? kinds.length : Math.max(2, Math.min(3, fits))
       const tones = [C.card, '#fdf6dc', C.card, '#fdf6dc', C.card, '#fdf6dc']
       kinds.forEach(([label, many], i) => {
         // A last row that is not full is stretched, so that no gap is left.

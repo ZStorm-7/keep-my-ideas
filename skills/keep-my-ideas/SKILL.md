@@ -3,7 +3,7 @@ name: keep-my-ideas
 description: Protect the ideas in chosen files and restore them if they were changed. Use when the user says "protect my ideas" or names a file to protect, asks what changed in their ideas, or wants a changed idea kept or restored.
 ---
 
-This skill includes a side panel. In Claude Code with the plugin installed, running the skill opens it; `/ideas-panel` reopens it. It shows changed ideas with **Restore mine** and **Keep new** buttons, which the user presses themselves. Other agents, and a skill folder installed on its own, have no panel.
+This skill includes a side panel. In Claude Code with the plugin installed, running the skill opens it; `/ideas-panel` reopens it. It shows changed ideas with **Restore mine** and **Keep new** buttons, which the user presses themselves. Other agents have no such panel: Chatlight, the companion app in the same repository, shows their chats in a side panel of its own, without the idea buttons.
 
 If the user gave no request (a bare `/keep-my-ideas`), run `status`, then ask which file they want to protect. Suggest any of `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `PLAN.md` or `ideas.md` that exist.
 

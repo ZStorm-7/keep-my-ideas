@@ -24,6 +24,7 @@ The strip stays out of sight. Push the cursor up to the top middle of the screen
 ## What it does
 
 - Lists every Claude Code, Codex and Gemini CLI chat from the last day, most urgent first.
+- Has a **side panel** that docks to the right edge of your screen beside any AI tool: one chat in detail, with its steps, files and usage. Turn it on with the side-panel button, the menu bar icon or `Ctrl/Cmd + Alt + Space`; **Hide** folds it to a small tab. It floats over the window beside it rather than pushing it over.
 - Says why: a question waiting, a plan waiting for your OK, steps failing, the same step repeating, or a long silence.
 - Shows limits, reset times, and "full in about N at this pace".
 - Notifies you when a chat needs you, gets stuck or finishes a long task, and when a limit passes 80% or 95%.
