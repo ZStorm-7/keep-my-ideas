@@ -121,7 +121,7 @@ test('one skill run fills the whole panel', async ($, on) => {
     expect(seen).toMatch(/model-a: in 1\.2k · out 300/)
     expect(seen).toMatch(/model-b: in 1\.2k · out 300/)
     expect(seen).toMatch(/model-x: in 1\.4k · out 10/)
-    expect(seen).toMatch(/1 file\(s\) changed · 2 error\(s\) · 1 agent\(s\)/)
+    expect(seen).toMatch(/1 file changed · 2 errors · 1 agent/)
     await ui.unmount()
   }
   expect(state.toasts.some(t => /weekly limit is 93%/.test(t))).toBe(true)
@@ -189,7 +189,7 @@ test('a command the user declines is not a failure', async ($, on) => {
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   const seen = await text(ui)
   expect(seen).toMatch(/⊘/)
-  expect(seen).not.toMatch(/Failed|Blocked/)
+  expect(seen).not.toMatch(/\nFailed: |Blocked/)
   await ui.unmount()
 })
 
@@ -218,7 +218,7 @@ test('a renamed agent keeps its name when the panel is drawn again', async ($, o
   await ui.input({ key: 'name-a1', text: 'Scout' })
   await ui.unmount()
   const again = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  expect(await text(again)).toMatch(/Scout\nworking/)
+  expect(await text(again)).toMatch(/Scout\nWorking/)
   await again.unmount()
 })
 
@@ -338,4 +338,22 @@ test('changed words are the only ones marked', () => {
   const marked = wordDiff('every Monday at noon', 'every Friday at noon')
   expect(marked.before.filter(p => p.changed).map(p => p.text)).toEqual(['Monday'])
   expect(marked.after.filter(p => p.changed).map(p => p.text)).toEqual(['Friday'])
+})
+
+test('every running session is listed with what worked and what failed', async ($, on) => {
+  engine(on)
+  mock.store(on, {
+    'live:other': { id: 'other', project: 'shop', asked: 'fix checkout', state: 'stuck', worked: 3, failed: 1, lastWorked: 'Edit cart.ts', lastFailed: 'npm test', at: 0 },
+    'live:gone': { id: 'gone', project: 'old', asked: '', state: 'ready', worked: 0, failed: 0, lastWorked: '', lastFailed: '', at: -600_000 },
+  })
+  on('session.id', () => ({ value: 'mine' }))
+  await $.session.start({ cwd: '/work', surface: 'desktop', isInteractive: true })
+  await $.command.run({ command: 'ideas-panel', args: '' } as never)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const shown = await text(ui)
+  expect(shown).toContain('work (this chat)')
+  expect(shown).toContain('shop')
+  expect(shown).toContain('Failed: npm test')
+  expect(shown).toContain('Last step failed')
+  expect(shown.includes('old\n')).toBe(false)
 })

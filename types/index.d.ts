@@ -37,6 +37,19 @@ export type Shot = {
 
 export type Codex = { sessions: number; models: Record<string, Tokens>; limits: Limit[] }
 
+/** What one running session says about itself, for the others to show. */
+export type Live = {
+  id: string
+  project: string
+  asked: string
+  state: 'working' | 'ready' | 'stuck'
+  worked: number
+  failed: number
+  lastWorked: string
+  lastFailed: string
+  at: number
+}
+
 export type Board = {
   cwd: string
   ideas: IdeaChange[]
@@ -68,6 +81,15 @@ export type Board = {
   preview: Preview | null
   /** Whether everything that is not about ideas is unfolded. */
   details: boolean
+  /** This session's id, and what every running session last reported. */
+  me: string
+  live: Live[]
+  busy: boolean
+  asked: string
+  worked: number
+  failed: number
+  lastWorked: string
+  lastFailed: string
 }
 
 declare module 'claude-code' {

@@ -1,16 +1,16 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import { EMPTY, add, describe, goalStep, goalsFrom, isDeclined, isUiFile, limitName, lineDiff, redact, short } from './panel'
+import { EMPTY, FORGET_MS, LIVE_MS, add, describe, goalStep, goalsFrom, isDeclined, isUiFile, limitName, lineDiff, redact, short } from './panel'
 import { draw } from './view'
-import type { Board, IdeaChange, Limit } from '../types'
+import type { Board, IdeaChange, Limit, Live } from '../types'
 
 const PANE = 'skill-receipt'
 const COMMAND = 'ideas-panel'
 const WARN_AT = 80
 const SHOT_COMMAND = 'ideas-shot'
 
-const board = atom({ plugin: 'keep-my-ideas', key: 'board' } as const, EMPTY, { shape: 'board-7' })
+const board = atom({ plugin: 'keep-my-ideas', key: 'board' } as const, EMPTY, { shape: 'board-8' })
 
 /** Writes only what differs: every write redraws the panel, which disturbs scrolling and restarts motion. */
 const change = async ($: EngineInterface, fn: (now: Board) => Board) => {
@@ -210,6 +210,48 @@ async function refreshGoals($: EngineInterface) {
   if (goals.length > 0 && JSON.stringify(was.goals) !== JSON.stringify(goals)) await change($, now => ({ ...now, goals }))
 }
 
+const LIVE = 'live:'
+
+/** Tells the other sessions how this one is doing, through the store they all share. */
+async function publish($: EngineInterface) {
+  const b = await read($, board)
+  const id = await $.session.id()
+  const last = b.activity.at(-1) ?? ''
+  const mine: Live = {
+    id,
+    project: b.cwd.split(/[\\/]/).pop() || 'Unknown folder',
+    asked: b.asked,
+    state: b.busy ? 'working' : last.startsWith('✗') ? 'stuck' : 'ready',
+    worked: b.worked,
+    failed: b.failed,
+    lastWorked: b.lastWorked,
+    lastFailed: b.lastFailed,
+    at: await $.clock.now(),
+  }
+  await change($, now => ({ ...now, me: id }))
+  await $.store.set(`${LIVE}${id}`, mine)
+}
+
+/** Reads every running session's report. The report time is left out, so a quiet session causes no redraw. */
+async function refreshLive($: EngineInterface) {
+  const time = await $.clock.now()
+  const live: Live[] = []
+  for (const key of await $.store.keys()) {
+    if (!key.startsWith(LIVE)) continue
+    const one = (await $.store.get(key)) as Live | undefined
+    if (!one || time - one.at > FORGET_MS) await $.store.delete(key)
+    else if (time - one.at <= LIVE_MS) live.push({ ...one, at: 0 })
+  }
+  live.sort((a, b) => a.id.localeCompare(b.id))
+  await change($, now => ({ ...now, live }))
+}
+
+/** Never let the shared list get in the way of the session's own work. */
+const report = ($: EngineInterface) =>
+  publish($)
+    .then(() => refreshLive($))
+    .catch(() => {})
+
 const TICK_MS = 2000
 let isBusy = false
 let beat = 0
@@ -221,6 +263,9 @@ async function tick($: EngineInterface) {
   try {
     beat += 1
     await refreshAgents($).catch(() => {})
+    if (beat % 3 === 0) await refreshLive($).catch(() => {})
+    // A heartbeat, so the others know this session is still open.
+    if (beat % 5 === 0) await publish($).catch(() => {})
     if (beat % 5 === 0) {
       await refreshIdeas($)
       await refreshUsage($).catch(() => {})
@@ -232,6 +277,8 @@ async function tick($: EngineInterface) {
   }
 }
 
+const wantsPanel = async ($: EngineInterface) => (await $.store.get('everySession').catch(() => true)) !== false
+
 async function open($: EngineInterface) {
   const opened = await $.ui.open({ id: PANE, title: 'Keep My Ideas' })
   await refreshIdeas($)
@@ -239,6 +286,7 @@ async function open($: EngineInterface) {
   await refreshCodex($)
   await refreshUsage($).catch(() => {})
   await refreshGoals($).catch(() => {})
+  await report($)
   const updatedAt = await $.clock.now()
   await change($, now => ({ ...now, updatedAt }))
 
@@ -257,9 +305,41 @@ export const register: Register = on => {
     if (typeof target === 'string') await change($, now => ({ ...now, shot: { ...now.shot, target } }))
     $.clock.every(TICK_MS, () => void tick($).catch(() => {}))
     // Every session gets the panel, unless the person turned that off. Not awaited: it must not slow the start.
-    if (e.isInteractive && (await $.store.get('everySession').catch(() => true)) !== false) void open($).catch(() => {})
+    // The desktop app starts sessions as not interactive and attaches afterwards: see session.attach.
+    if (e.isInteractive && (await wantsPanel($))) void open($).catch(() => {})
+    else void report($)
 
     return next(e)
+  })
+
+  on('session.attach', async ($, e, next) => {
+    const out = await next(e)
+    if (await wantsPanel($)) void open($).catch(() => {})
+
+    return out
+  })
+
+  on('session.end', async ($, e, next) => {
+    await $.store.delete(`${LIVE}${e.sessionId}`).catch(() => {})
+
+    return next(e)
+  })
+
+  on('prompt.submit', async ($, e, next) => {
+    const text = e.text.trim()
+    if (text !== '' && !text.startsWith('/')) await change($, now => ({ ...now, asked: short(text, 60) }))
+
+    return next(e)
+  })
+
+  on('turn.start', async ($, e, next) => {
+    const out = await next(e)
+    if (e.agentId === undefined) {
+      await change($, now => ({ ...now, busy: true }))
+      await report($)
+    }
+
+    return out
   })
 
   on('command.run', { command: COMMAND }, async ($, e) => {
@@ -329,6 +409,10 @@ export const register: Register = on => {
     if (done) await track($, e.tool, input, ran.result, path, String(previous))
     await change($, now => ({
       ...now,
+      worked: now.worked + (done ? 1 : 0),
+      failed: now.failed + (failed ? 1 : 0),
+      lastWorked: done ? short(what, 60) : now.lastWorked,
+      lastFailed: failed ? short(what, 60) : now.lastFailed,
       activity: [...now.activity, line].slice(-30),
       doing: {
         ...now.doing,
@@ -343,7 +427,10 @@ export const register: Register = on => {
           ? { ...now.run, files: [...now.run.files, path] }
           : now.run,
     }))
-    if (failed) await problem($, e.tool_use_id, `${ran.deny !== undefined ? 'Blocked: ' : ''}${what}`)
+    if (failed) {
+      await problem($, e.tool_use_id, `${ran.deny !== undefined ? 'Blocked: ' : ''}${what}`)
+      await report($)
+    }
 
     return ran
   })
@@ -369,6 +456,8 @@ export const register: Register = on => {
     const out = await next(e)
     await refreshAgents($)
     if (agent === undefined) {
+      await change($, now => ({ ...now, busy: false }))
+      await report($)
       await refreshIdeas($)
       await shootAfter($)
       await refreshCodex($)

@@ -29,6 +29,14 @@ export const EMPTY: Board = {
   history: [],
   preview: null,
   details: false,
+  me: '',
+  live: [],
+  busy: false,
+  asked: '',
+  worked: 0,
+  failed: 0,
+  lastWorked: '',
+  lastFailed: '',
 }
 
 const SECRETS: [RegExp, string][] = [
@@ -42,6 +50,10 @@ const SECRETS: [RegExp, string][] = [
   [/(:\/\/[^\s/:@]+:)[^\s/@]+@/g, '$1[hidden]@'],
   [/([A-Za-z0-9_]*(?:key|token|secret|password|passwd|pwd)[A-Za-z0-9_]*["']?\s*[=:]\s*|--(?:password|token|api-key)\s+)("[^"]*"|'[^']*'|[^\s"']+)/gi, '$1[hidden]'],
 ]
+
+/** A session that has not reported for this long is taken to be closed. */
+export const LIVE_MS = 60_000
+export const FORGET_MS = 86_400_000
 
 export const redact = (text: string): string =>
   SECRETS.reduce((out, [pattern, swap]) => out.replace(pattern, swap), text)
