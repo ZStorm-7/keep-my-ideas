@@ -4,7 +4,7 @@ import type { EngineInterface, RenderChildren, RenderInput } from 'claude-code'
 
 import { count, grouped, limitName, minutes, short, spark, tokenLine, wordDiff } from './panel'
 import type { Part } from './panel'
-import { gardenSvg, vineSvg } from './garden'
+import { badgeSvg, gardenSvg, vineSvg } from './garden'
 import type { Agent, Board, IdeaChange, Run, Tokens } from '../types'
 
 export type Actions = {
@@ -22,12 +22,12 @@ export type Actions = {
 
 // The panel brings its own sage greens, so it looks the same on any app theme.
 const INK = {
-  page: '#edf3e8',
-  card: '#fbfcf7',
-  text: '#16301f',
-  dim: '#566a5b',
-  line: '#d3dfca',
-  leaf: '#2f6b45',
+  page: '#eef4ea',
+  card: '#ffffff',
+  text: '#0f2317',
+  dim: '#34463a',
+  line: '#c5d5bc',
+  leaf: '#1f5c38',
   sprout: '#dcebd0',
   honey: '#fbeac8',
   clayWash: '#f5ded0',
@@ -82,7 +82,7 @@ export const ringSvg = (rings: { percent: number; color: string }[]): string => 
     return circle(INK.line, arc) + (filled > 0 ? circle(ring.color, filled) : '')
   })
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="104" viewBox="0 0 120 104">${arcs.join('')}</svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="104" viewBox="0 0 120 104"><style>svg{animation:in .7s ease-out both}@keyframes in{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:scale(1)}}@media (prefers-reduced-motion:reduce){svg{animation:none}}</style>${arcs.join('')}</svg>`
 }
 
 /** One block per recent step: green worked, red failed, grey declined, dark not yet. */
@@ -103,14 +103,13 @@ export function draw(
   act: Actions,
 ) {
   const elements = $.ui.resolve(e)
-  const { Box, Text, Button, Input } = elements
+  const { Box, Text, Button, Input, Progress } = elements
   // The terminal draws with characters; the apps can draw pictures and rings.
   const Svg = e.surface !== 'terminal' && 'Svg' in elements ? elements.Svg : undefined
   const Image = 'Image' in elements ? elements.Image : undefined
   const nameOf = (id: string) => b.nicknames[id] ?? b.agents.find(a => a.id === id)?.name ?? id
   const needs = b.ideas.length
   const errors = grouped(b.problems.map(p => p.text))
-  const ago = b.updatedAt ? Math.max(0, now - b.updatedAt) : 0
   const done = b.goals.filter(g => g.status === 'completed').length
   const running = b.agents.filter(a => a.status === 'running').length
   const tokens = Object.values(b.models).reduce((sum, t) => sum + total(t), 0)
@@ -119,26 +118,6 @@ export function draw(
 
   const say = (value: string, color: string = INK.text) => <Text color={color}>{value}</Text>
   const dim = (value: string) => <Text color={INK.dim}>{value}</Text>
-
-  const meter = (percent: number, color: string) => {
-    const share = Math.max(0, Math.min(100, Math.round(percent)))
-    if (e.surface === 'terminal') {
-      const filled = Math.round((wide * share) / 100)
-
-      return (
-        <Box>
-          <Text color={color}>{'━'.repeat(filled)}</Text>
-          <Text color={INK.line}>{'─'.repeat(wide - filled)}</Text>
-        </Box>
-      )
-    }
-
-    return (
-      <Box width="100%" height={0.3} backgroundColor={INK.line}>
-        <Box width={`${share}%`} backgroundColor={color} />
-      </Box>
-    )
-  }
 
   const heading = (title: string, note?: string, color: string = INK.leaf) => (
     <Box justifyContent="space-between" gap={1}>
@@ -169,14 +148,24 @@ export function draw(
     </Button>
   )
 
-  const card = (border: string, children: RenderChildren, fill: string = INK.card) => (
-    <Box flexDirection="column" borderStyle="round" borderColor={border} backgroundColor={fill} paddingX={1} paddingY={1}>
+  const card = (key: string, border: string, children: RenderChildren) => (
+    <Box
+      key={key}
+      flexDirection="column"
+      borderStyle="round"
+      borderColor={border}
+      backgroundColor={INK.card}
+      paddingX={1}
+      paddingY={1}
+      hover={{ borderColor: INK.leaf }}
+    >
       {children}
     </Box>
   )
 
   const block = (title: string, note: string | undefined, children: RenderChildren, color?: string) =>
     card(
+      `block-${title}`,
       INK.line,
       <Box flexDirection="column">
         {heading(title, note, color)}
@@ -277,7 +266,7 @@ export function draw(
                 {Math.round(one.percent)}% used
               </Text>
             </Box>
-            {meter(one.percent, one.color)}
+            <Progress label={one.name} value={one.percent} max={100} color={one.color} />
             {one.note !== '' && dim(one.note)}
           </Box>
         ))}
@@ -304,18 +293,16 @@ export function draw(
 
     return (
       <Box flexDirection="column">
-        <Box gap={2} alignItems="center">
-          <Box gap={1} width={18} flexShrink={0}>
+        <Box justifyContent="space-between" gap={1}>
+          <Box gap={1}>
             <Text color={color}>{mark}</Text>
             <Text bold color={INK.text} wrap="truncate-end">
               {name}
             </Text>
           </Box>
-          <Box width={8} flexShrink={0}>
-            {say(word, color)}
-          </Box>
-          {strip(b.doing[id]?.marks ?? '')}
+          {say(word, color)}
         </Box>
+        <Box paddingLeft={2}>{strip(b.doing[id]?.marks ?? '')}</Box>
         <Box paddingLeft={2}>
           <Text color={INK.dim} wrap="truncate-end">
             {on}
@@ -376,8 +363,7 @@ export function draw(
       paddingX={1}
       paddingY={1}
       backgroundColor={INK.page}
-      margin={e.surface === 'terminal' ? 0 : -1}
-      minHeight={(e.props.scroll?.bodyRows ?? 0) + (e.surface === 'terminal' ? 0 : 2)}
+      minHeight={e.props.scroll?.bodyRows}
     >
       {Svg ? (
         <Svg
@@ -399,16 +385,18 @@ export function draw(
       <Box justifyContent="space-between" gap={1}>
         <Text bold color={INK.text}>{`${files} file${files === 1 ? '' : 's'} protected`}</Text>
         <Text color={INK.dim} wrap="truncate-end">
-          <Text color={INK.green}>●</Text> {ago < 4000 ? 'updated just now' : `updated ${minutes(ago)} ago`}
+          <Text color={INK.green}>●</Text> watching
         </Text>
       </Box>
 
       {card(
+        'review',
         needs > 0 ? INK.amber : INK.line,
         <Box flexDirection="column">
-          <Box gap={1} flexWrap="wrap">
-            <Text bold color={needs > 0 ? INK.amber : INK.green}>
-              {needs > 0 ? '❦ Needs your review' : '✓ Nothing to review'}
+          <Box gap={1} flexWrap="wrap" alignItems="center">
+            {Svg && <Svg source={badgeSvg(needs > 0)} width={22} height={22} alt={needs > 0 ? 'attention' : 'all clear'} />}
+            <Text bold size="title" color={needs > 0 ? INK.amber : INK.green}>
+              {`${Svg ? '' : needs > 0 ? '❦ ' : '✓ '}${needs > 0 ? 'Needs your review' : 'Nothing to review'}`}
             </Text>
             {needs > 0 && (
               <Text color={INK.amber} backgroundColor={INK.honey}>{` ${needs} change${needs > 1 ? 's' : ''} detected `}</Text>
@@ -425,9 +413,10 @@ export function draw(
 
       {b.history.length > 0 &&
         card(
+          'log',
           INK.line,
           <Box flexDirection="column">
-            <Text bold color={INK.text}>
+            <Text bold size="title" color={INK.text}>
               Growth log
             </Text>
             {b.history.slice(0, 4).map(entry => {
@@ -448,10 +437,14 @@ export function draw(
           </Box>,
         )}
 
-      <Box flexDirection="column">
-        {link('details', `${b.details ? '▾' : '▸'} Session details`, act.toggle)}
-        {summary.length > 0 && dim(summary.join(' · '))}
-      </Box>
+      {card(
+        'details',
+        INK.line,
+        <Box justifyContent="space-between" gap={1} flexWrap="wrap">
+          {link('details', `${b.details ? '▾' : '▸'} Session details`, act.toggle, INK.text)}
+          {summary.length > 0 && dim(summary.join(' · '))}
+        </Box>,
+      )}
 
       {b.details && (
         <Box flexDirection="column" gap={1}>
@@ -484,7 +477,7 @@ export function draw(
           'Goals, in order',
           `${done} of ${b.goals.length} done`,
           <Box flexDirection="column">
-            {meter((done / b.goals.length) * 100, INK.green)}
+            <Progress label="Goals" value={done} max={b.goals.length} color={INK.leaf} valueText={`${done} of ${b.goals.length}`} />
             {b.goals.slice(-8).map((g, i) => {
               const [mark, color, word] = goalWord(g.status)
 

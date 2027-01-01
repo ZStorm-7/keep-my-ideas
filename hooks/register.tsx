@@ -12,7 +12,11 @@ const SHOT_COMMAND = 'ideas-shot'
 
 const board = atom({ plugin: 'keep-my-ideas', key: 'board' } as const, EMPTY, { shape: 'board-7' })
 
-const change = ($: EngineInterface, fn: (now: Board) => Board) => update($, board, fn)
+/** Writes only what differs: every write redraws the panel, which disturbs scrolling and restarts motion. */
+const change = async ($: EngineInterface, fn: (now: Board) => Board) => {
+  const was = await read($, board)
+  if (JSON.stringify(fn(was)) !== JSON.stringify(was)) await update($, board, fn)
+}
 
 const problem = ($: EngineInterface, id: string, text: string) =>
   change($, now =>
@@ -208,14 +212,14 @@ async function refreshGoals($: EngineInterface) {
 
 const TICK_MS = 2000
 let isBusy = false
+let beat = 0
 
 /** Keeps the panel current while Claude works, not only when a reply ends. */
 async function tick($: EngineInterface) {
   if (isBusy) return // a slow check must not pile up on the next one
   isBusy = true
   try {
-    const beat = (await read($, board)).beat + 1
-    const updatedAt = await $.clock.now()
+    beat += 1
     await refreshAgents($).catch(() => {})
     if (beat % 5 === 0) {
       await refreshIdeas($)
@@ -223,7 +227,6 @@ async function tick($: EngineInterface) {
       await refreshGoals($).catch(() => {})
     }
     if (beat % 30 === 0) await refreshCodex($)
-    await change($, now => ({ ...now, beat, updatedAt }))
   } finally {
     isBusy = false
   }
@@ -253,12 +256,19 @@ export const register: Register = on => {
     const target = await $.store.get(`shot:${e.cwd}`).catch(() => undefined)
     if (typeof target === 'string') await change($, now => ({ ...now, shot: { ...now.shot, target } }))
     $.clock.every(TICK_MS, () => void tick($).catch(() => {}))
+    // Every session gets the panel, unless the person turned that off. Not awaited: it must not slow the start.
+    if (e.isInteractive && (await $.store.get('everySession').catch(() => true)) !== false) void open($).catch(() => {})
 
     return next(e)
   })
 
   on('command.run', { command: COMMAND }, async ($, e) => {
     const asked = e.args.trim()
+    if (asked === 'always off' || asked === 'always on') {
+      await $.store.set('everySession', asked === 'always on')
+
+      return { text: asked === 'always on' ? 'The panel will open in every session.' : 'New sessions will start without the panel.' }
+    }
     if (asked === 'auto off' || asked === 'auto on') {
       await $.store.set('autoOpen', asked === 'auto on')
 

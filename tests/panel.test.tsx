@@ -132,7 +132,7 @@ test('a skill opens the panel, and goals and file changes show in it', async ($,
   const state = engine(on)
   await $.session.start({ cwd: '/work', surface: 'desktop', isInteractive: true })
   await $.skill.prompt({ skill: 'keep-my-ideas', text: 'x', frontmatter: {}, source: 'plugin' } as never)
-  expect(state.opened).toBe(1)
+  expect(state.opened).toBe(2) // once for the session, once for the skill
   await $.tool.call({ tool: 'TodoWrite', todos: [
     { content: 'Draft', status: 'completed', activeForm: 'Drafting' },
     { content: 'Publish', status: 'pending', activeForm: 'Publishing' },
@@ -167,7 +167,7 @@ test('a UI edit is pictured before and after', async ($, on) => {
 
 test('a Write counts real line changes, and auto-open can be turned off', async ($, on) => {
   const state = engine(on)
-  on('store.get', (_, e) => ({ value: e.key === 'autoOpen' ? false : undefined }))
+  on('store.get', (_, e) => ({ value: e.key === 'autoOpen' || e.key === 'everySession' ? false : undefined }))
   on('fs.read', () => ({ value: 'a\nb\n' }))
   await $.session.start({ cwd: '/work', surface: 'desktop', isInteractive: true })
   await $.skill.prompt({ skill: 'x', text: 'x', frontmatter: {}, source: 'plugin' } as never)
@@ -279,7 +279,7 @@ test("the desktop app's plan tool fills the goals", () => {
 
 test('running the keep-my-ideas skill opens its panel even with auto-open off', async ($, on) => {
   const state = engine(on)
-  on('store.get', (_, e) => ({ value: e.key === 'autoOpen' ? false : undefined }))
+  on('store.get', (_, e) => ({ value: e.key === 'autoOpen' || e.key === 'everySession' ? false : undefined }))
   await $.session.start({ cwd: '/work', surface: 'desktop', isInteractive: true })
   await $.skill.prompt({ skill: 'keep-my-ideas:keep-my-ideas', text: 'x', frontmatter: {}, source: 'plugin' } as never)
   expect(state.opened).toBe(1)
@@ -303,6 +303,22 @@ test('a held-back panel says how to open it', async ($, on) => {
   await $.session.start({ cwd: '/work', surface: 'desktop', isInteractive: true })
   await $.skill.prompt({ skill: 'keep-my-ideas:keep-my-ideas', text: 'x', frontmatter: {}, source: 'plugin' } as never)
   expect(state.toasts.join(' ')).toMatch(/\/ideas-panel.*narrow/)
+})
+
+test('every session opens the panel until that is turned off', async ($, on) => {
+  const state = engine(on)
+  const kept: Record<string, unknown> = {}
+  on('store.get', (_, e) => ({ value: kept[e.key] }))
+  on('store.set', (_, e: any) => {
+    kept[e.key] = e.value
+    return { value: undefined }
+  })
+  await $.session.start({ cwd: '/work', surface: 'desktop', isInteractive: true })
+  for (let i = 0; i < 20; i++) await state.clock.advance(1)
+  expect(state.opened).toBe(1)
+  await $.command.run({ command: 'ideas-panel', args: 'always off' } as any)
+  await $.session.start({ cwd: '/work', surface: 'desktop', isInteractive: true })
+  expect(state.opened).toBe(1)
 })
 
 test('ideas come first and the rest is folded away', async ($, on) => {
