@@ -1,7 +1,7 @@
 {
   "name": "chatlight",
   "productName": "Chatlight",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "description": "A strip at the top of your screen showing what your coding chats are doing",
   "main": "src/main.js",
   "license": "MIT",
@@ -21,6 +21,12 @@
     "appId": "dev.chatlight.app",
     "files": [
       "src/**"
+    ],
+    "extraResources": [
+      {
+        "from": "../scripts/kmi.py",
+        "to": "kmi.py"
+      }
     ],
     "mac": {
       "target": [

@@ -423,3 +423,22 @@ test('the panel installer finds Claude inside the desktop app, and only the last
   fs.writeFileSync(path.join(home, '.claude', 'plugins', 'installed_plugins.json'), JSON.stringify({ plugins: { [panel.NAME]: [] } }))
   assert.equal(panel.installed(home), true)
 })
+
+test('the side panel reads a folder’s ideas and restores one with the same checker, for any tool', async () => {
+  const ideas = require('../src/core/ideas')
+  const { execFileSync } = require('node:child_process')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ideas-'))
+  assert.deepEqual((await ideas.read(dir)).protected, [])
+  const py = await ideas.findPython()
+  assert.notEqual(py, '')
+  const file = path.join(dir, 'ideas.md')
+  fs.writeFileSync(file, '# Plan\n\n- Post every Monday\n')
+  execFileSync(py, [path.join(__dirname, '..', '..', 'scripts', 'kmi.py'), '--project', dir, 'protect', 'ideas.md'])
+  fs.writeFileSync(file, '# Plan\n\n- Post every Friday\n')
+  const [change] = (await ideas.read(dir)).changes
+  assert.match(change.before, /Monday/)
+  assert.equal(await ideas.answer(dir, 'delete', change.id), false)
+  assert.equal(await ideas.answer(dir, 'restore', '--all'), false)
+  assert.equal(await ideas.answer(dir, 'restore', change.id), true)
+  assert.match(fs.readFileSync(file, 'utf8'), /Monday/)
+})

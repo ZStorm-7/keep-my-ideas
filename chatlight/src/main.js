@@ -17,6 +17,7 @@ const dock = require('./core/dock')
 const column = require('./core/column')
 const xp = require('./core/xp')
 const claudePanel = require('./core/panel')
+const ideas = require('./core/ideas')
 
 const DEMO = process.argv.includes('--demo')
 const BAR = { width: 660, height: 74 } // the vines, below the menu bar band the strip covers
@@ -160,12 +161,39 @@ async function addPanel() {
   changed()
 }
 
+/** The side panel asks about one chat's folder. The folder comes from our own list of chats, never from the window. */
+async function tellIdeas(id) {
+  const chat = last?.chats.find(c => c.id === id)
+  if (!chat) return
+  sendSide('ideas', { id, ...(DEMO ? { protected: ['PLAN.md'], python: true, changes: [{ id: 'abc123', file: 'PLAN.md', before: '- Launch on Monday', after: '- Launch on Friday' }] } : await ideas.read(chat.cwd)) })
+}
+
+async function answerIdea({ chat: id, action, change } = {}) {
+  const chat = last?.chats.find(c => c.id === id)
+  if (!chat || DEMO) return
+  await ideas.answer(chat.cwd, action, change)
+  await tellIdeas(id)
+}
+
+/** On the first start, if you use a tool that has no panel of its own, Chatlight's side panel comes out for it. */
+function usesOtherTools() {
+  return [codex.root(), gemini.root(), path.join(require('node:os').homedir(), '.chatlight', 'chats')].some(dir => {
+    try {
+      return fs.readdirSync(dir).length > 0
+    } catch {
+      return false
+    }
+  })
+}
+
 /** Downloading Chatlight gets the panel too: once, on the first start of the installed app. */
 function offerPanel() {
   checkPanel()
   if (!app.isPackaged || DEMO || settings.panelOffered) return
   settings.panelOffered = true
+  if (usesOtherTools()) settings.dock = true
   save()
+  docked()
   if (panelState === 'missing') void addPanel()
 }
 
@@ -410,6 +438,8 @@ function act(name, value) {
   }
   if (name === 'week') return void tellWeek()
   if (name === 'install-panel') return void addPanel()
+  if (name === 'ideas') return void tellIdeas(value)
+  if (name === 'idea') return void answerIdea(value)
   if (name === 'jump') {
     if (!chat) return
     // Claude answers a link to an archived chat with its main screen, so say what is going on instead.

@@ -34,9 +34,21 @@ const problem = ($: EngineInterface, id: string, text: string) =>
         },
   )
 
+let python = 'python3'
+
+/** Runs one of the plugin's scripts with Python 3, which Windows usually calls `python`. */
+async function py($: EngineInterface, args: string[], options?: { timeoutMs: number }) {
+  const first = await $.process.run([python, ...args], options).catch(() => null)
+  // 9009 and 49 are what Windows answers for a `python3` that is only a link to its store.
+  if (first && first.exitCode !== 9009 && first.exitCode !== 49 && first.exitCode !== 127) return first
+  python = python === 'python3' ? 'python' : 'python3'
+
+  return $.process.run([python, ...args], options)
+}
+
 async function kmi($: EngineInterface, args: string[]) {
   const { cwd } = await read($, board)
-  const ran = await $.process.run(['python3', `${$.plugin.root}/scripts/kmi.py`, '--project', cwd || '.', ...args])
+  const ran = await py($, [`${$.plugin.root}/scripts/kmi.py`, '--project', cwd || '.', ...args])
   if (ran.exitCode !== 0) throw new Error(ran.stderr.trim() || `exit ${ran.exitCode}`)
 
   return ran.stdout
@@ -162,7 +174,7 @@ async function track(
 /** Codex writes its counts to local files; none there means none shown. */
 async function refreshCodex($: EngineInterface) {
   try {
-    const ran = await $.process.run(['python3', `${$.plugin.root}/scripts/codex.py`], { timeoutMs: 20_000 })
+    const ran = await py($, [`${$.plugin.root}/scripts/codex.py`], { timeoutMs: 20_000 })
     if (ran.exitCode !== 0) return
     const codex = JSON.parse(ran.stdout) as Board['codex']
     await change($, now => ({ ...now, codex }))
@@ -173,7 +185,7 @@ async function refreshCodex($: EngineInterface) {
 
 async function shot($: EngineInterface, args: string[]) {
   const { cwd } = await read($, board)
-  const ran = await $.process.run(['python3', `${$.plugin.root}/scripts/shot.py`, '--project', cwd || '.', ...args], {
+  const ran = await py($, [`${$.plugin.root}/scripts/shot.py`, '--project', cwd || '.', ...args], {
     timeoutMs: 40_000,
   })
   if (ran.exitCode !== 0) throw new Error(ran.stderr.trim() || `exit ${ran.exitCode}`)

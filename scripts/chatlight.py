@@ -82,7 +82,7 @@ def setup(agent, home):
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text((script.parent / "connect" / "opencode.js").read_text(encoding="utf-8"), encoding="utf-8")
         return target
-    command = lambda event: 'python3 "%s" --hook %s:%s' % (script, agent, event)
+    command = lambda event: '"%s" "%s" --hook %s:%s' % (sys.executable if os.name == "nt" else "python3", script, agent, event)
     if agent == "copilot":
         target = Path(os.environ.get("COPILOT_HOME") or home / ".copilot") / "hooks" / "chatlight.json"
         save_json(target, {"version": 1, "hooks": {e: [{"type": "command", "command": command(e), "timeoutSec": 10}] for e in EVENTS[agent]}})

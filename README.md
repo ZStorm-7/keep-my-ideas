@@ -76,7 +76,7 @@ Use `setup codex` for Codex, then type `/hooks` inside Codex and trust the three
 | Codex | Yes | Refused; you run the command | No |
 | Anything else | Run `check`, or commit | Not guarded | No |
 
-The **Panel** column is the panel inside the app. For every tool, Chatlight has a side panel of its own, docked at the right edge of your screen.
+The **Panel** column is the panel inside the app, which only Claude Code allows. For every other tool, Chatlight has a side panel of its own, docked at the right edge of your screen, with the same **Your ideas** card: **Restore mine** and **Keep new** (it needs Python 3). The one-line installer also connects Cursor, Copilot and OpenCode if it finds them.
 
 ### Connect Cursor, Copilot or OpenCode to Chatlight
 With the copy in `~/keep-my-ideas`, run the one you use, then restart that tool:

@@ -81,6 +81,16 @@ elif [ -d "$dir/.git" ]; then git -C "$dir" pull -q --ff-only || kmi=skipped
 else git clone -q --depth 1 https://github.com/ZStorm-7/keep-my-ideas "$dir" || kmi=skipped
 fi
 
+# Chatlight reads Claude Code, Codex and Gemini CLI by itself. These report to it once connected; their own hooks stay.
+connected=""
+if [ "$kmi" = ok ]; then
+  for pair in "cursor:$HOME/.cursor" "copilot:$HOME/.copilot" "opencode:$HOME/.config/opencode"; do
+    tool="${pair%%:*}"
+    [ -d "${pair#*:}" ] || continue
+    python3 "$dir/scripts/chatlight.py" --setup "$tool" >/dev/null 2>&1 && connected="$connected $tool"
+  done
+fi
+
 if [ "$kmi" = ok ]; then
   mkdir -p "$bin"
   printf '#!/bin/sh\nexec python3 "%s/scripts/kmi.py" "$@"\n' "$dir" > "$bin/kmi"
@@ -89,6 +99,7 @@ fi
 
 echo
 said
+[ -z "$connected" ] || echo "Connected to Chatlight:$connected (restart them)."
 case "$plugin" in
   ok) echo "Installed the Claude Code plugin. Quit Claude, open it again and start a chat: its panel opens." ;;
   failed) echo "The Claude Code plugin did NOT install. See the error above, then run:"

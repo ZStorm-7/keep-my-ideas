@@ -15,4 +15,5 @@ contextBridge.exposeInMainWorld('chatlight', {
   onJumped: on('jumped'),
   onXp: on('xp'),
   onSeeded: on('seeded'),
+  onIdeas: on('ideas'),
 })

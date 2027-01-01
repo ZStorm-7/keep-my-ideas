@@ -18,6 +18,8 @@ header button:active, .buttons button:active { transform: scale(.96); }
 #chat { display: flex; flex-direction: column; gap: 10px; }
 #empty { color: var(--dim); padding: 20px 8px; text-align: center; }
 .card { background: var(--card); border-radius: 18px; padding: 14px; flex: none; }
+#ideas article { margin-top: 10px; } #ideas blockquote { background: var(--card); border-radius: 10px; padding: 6px 10px; margin: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12.5px; }
+.pink { background: var(--pink); }
 .butter { background: var(--butter); } .blue { background: var(--blue); } .hero { background: var(--mint); }
 h1 { font: 19px/1.25 var(--serif); margin: 8px 0 2px; overflow-wrap: anywhere; }
 h2 { font: 15px var(--serif); display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; }

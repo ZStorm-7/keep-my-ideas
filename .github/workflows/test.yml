@@ -25,12 +25,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - run: python3 -m unittest discover -s tests
       - name: The action runs on itself
+        if: runner.os != 'Windows'
         uses: ./
         with:
           base: HEAD

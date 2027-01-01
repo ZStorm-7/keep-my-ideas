@@ -843,6 +843,9 @@ def main(argv=None):
     parser.add_argument("--json", action="store_true", help="machine-readable status or history")
     parser.add_argument("targets", nargs="*", help="files for protect/unprotect; change ids or all for keep/restore; gemini, codex or git for setup")
     args = parser.parse_intermixed_args(argv)  # before 3.12, parse_args rejects "restore --dry-run all"
+    for stream in (sys.stdin, sys.stdout, sys.stderr):  # Windows would otherwise garble anything beyond plain English
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
     is_hook = args.action.startswith("hook-")
     try:
         event = json.load(sys.stdin) if is_hook else {}

@@ -2,7 +2,7 @@
 'use strict'
 ;(() => {
   const $ = id => document.getElementById(id)
-  const api = window.chatlight || { act() {}, onState() {}, onJumped() {} }
+  const api = window.chatlight || { act() {}, onState() {}, onJumped() {}, onIdeas() {} }
   const WORDS = { 'needs-you': 'Needs you', stuck: 'Stuck', working: 'Working', done: 'Done', idle: 'Idle' }
   const NS = 'http://www.w3.org/2000/svg'
   let state = null
@@ -61,6 +61,11 @@
     if (chosen && !state.chats.some(c => c.id === chosen)) chosen = ''
     choose()
     const chat = state.chats.find(c => c.id === chosen) || [...state.chats].sort((a, b) => a.quietMs - b.quietMs)[0]
+    if (chat && (shown?.id !== chat.id || Date.now() - asked > 5000)) {
+      asked = Date.now()
+      api.act('ideas', chat.id)
+    }
+    if (shown?.id !== chat?.id) $('ideas-card').hidden = true
     shown = chat || null
     const others = state.chats.filter(c => c !== shown && (c.state === 'needs-you' || c.state === 'stuck'))
     waiting = others[0] || null
@@ -107,6 +112,47 @@
     }
   }
 
+  let asked = 0
+  let armed = '' // restoring takes a second press
+  const button = (words, run) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: words })
+    b.addEventListener('click', () => run(b))
+    return b
+  }
+
+  /** The protected ideas of the chat on show, whichever tool it is in. */
+  function drawIdeas(found) {
+    if (!shown || found.id !== shown.id) return
+    const hidden = state.settings.privacy
+    const changes = hidden ? [] : found.changes
+    $('ideas-card').hidden = false
+    say('ideas-count', found.changes.length ? `${many(found.changes.length, 'idea')} changed` : '')
+    say('ideas-note', !found.python ? 'Install Python 3 to check your ideas here.' : hidden && found.changes.length ? 'Hidden for screen sharing.' : !found.protected.length ? 'Nothing is protected in this folder yet. Tell your agent: protect my ideas in PLAN.md' : found.changes.length ? '' : `${many(found.protected.length, 'file')} protected, just as you left ${found.protected.length === 1 ? 'it' : 'them'}.`)
+    const key = JSON.stringify([found.id, changes])
+    if ($('ideas').dataset.key === key) return // a second press must not be lost to a redraw
+    $('ideas').dataset.key = key
+    armed = ''
+    $('ideas').replaceChildren(...changes.map(c => {
+      const item = document.createElement('article')
+      const line = (words, text) => Object.assign(document.createElement('blockquote'), { textContent: `${words}: ${text}` })
+      const row = Object.assign(document.createElement('div'), { className: 'buttons' })
+      row.append(
+        button('Restore mine', b => {
+          if (armed !== c.id) {
+            armed = c.id
+            b.textContent = 'Press again to restore'
+            return
+          }
+          api.act('idea', { chat: found.id, action: 'restore', change: c.id })
+          toast('Restoring your words.')
+        }),
+        button('Keep new', () => api.act('idea', { chat: found.id, action: 'keep', change: c.id })),
+      )
+      item.append(Object.assign(document.createElement('b'), { textContent: c.file }), line('Yours', c.before), line('Now', c.after ?? '(removed)'), row)
+      return item
+    }))
+  }
+
   let fading
   const toast = words => {
     say('toast', words)
@@ -136,8 +182,9 @@
   $('tab').addEventListener('click', () => api.act('toggle', 'dockFolded'))
   $('wide').addEventListener('click', () => api.act('toggle', 'dockWide'))
   api.onState(draw)
+  api.onIdeas(drawIdeas)
   api.onJumped(({ found, copied, archived }) => {
     if (!found) toast(archived ? 'That chat is archived.' : copied ? 'No window found, so the resume command is copied.' : 'I couldn’t find its window.')
   })
-  window.sidePanel = { draw }
+  window.sidePanel = { draw, drawIdeas }
 })()

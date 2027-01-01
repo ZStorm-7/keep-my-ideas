@@ -9,11 +9,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/scripts/kmi.py",
-              "hook-prompt"
-            ],
+            "command": "if python3 -c 1 >/dev/null 2>&1; then P=python3; else P=python; fi; \"$P\" \"${CLAUDE_PLUGIN_ROOT}/scripts/kmi.py\" hook-prompt",
             "timeout": 30
           }
         ]
@@ -24,11 +20,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/scripts/kmi.py",
-              "hook-stop"
-            ],
+            "command": "if python3 -c 1 >/dev/null 2>&1; then P=python3; else P=python; fi; \"$P\" \"${CLAUDE_PLUGIN_ROOT}/scripts/kmi.py\" hook-stop",
             "timeout": 30
           }
         ]
@@ -40,11 +32,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/scripts/kmi.py",
-              "hook-guard"
-            ],
+            "command": "if python3 -c 1 >/dev/null 2>&1; then P=python3; else P=python; fi; \"$P\" \"${CLAUDE_PLUGIN_ROOT}/scripts/kmi.py\" hook-guard",
             "timeout": 30
           }
         ]
