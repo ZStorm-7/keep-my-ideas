@@ -11,7 +11,7 @@ A garden for your AI chats. Two things that work together:
 |---|---|
 | ![Chatlight opened: a landscape and the chats that need attention](docs/chatlight.png) | ![The panel in full screen: this chat's requests, plan, files and memory](docs/panel.png) |
 
-Both pictures use made-up chats; the panel is a drawing of its layout.
+Both pictures use made-up chats. The panel's letters are Young Serif and Shantell Sans, two open fonts ([licences](docs/FONTS.md)); nothing has to be installed.
 
 ## Try it in 10 seconds
 Nothing is installed and none of your files are touched.

@@ -113,6 +113,8 @@ export type Board = {
   contextWindow: number
   /** The person closed the panel in this chat, so it stays closed until they ask. */
   hidden: boolean
+  /** Whether this version of Claude Code takes a picture inside a button. */
+  pictureButtons: boolean
 }
 
 declare module 'claude-code' {

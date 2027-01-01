@@ -45,6 +45,7 @@ export const EMPTY: Board = {
   contextTokens: 0,
   contextWindow: 0,
   hidden: false,
+  pictureButtons: false,
 }
 
 const SECRETS: [RegExp, string][] = [
@@ -218,6 +219,13 @@ export const lineDiff = (before: string, after: string): { added: number; remove
   }
 
   return { added, removed: [...left.values()].reduce((sum, n) => sum + n, 0) }
+}
+
+/** 2.1.358 is the first version tried that takes a picture inside a button. */
+export const takesPictures = (version: string): boolean => {
+  const [a = 0, b = 0, c = 0] = version.split(/[.-]/).map(Number)
+
+  return a > 2 || (a === 2 && (b > 1 || (b === 1 && c >= 358)))
 }
 
 /** What sort of step a tool call is, in the panel's words. */

@@ -1,6 +1,8 @@
 import { expect, mock, test } from 'claude-code/testing'
 
 import { EMPTY, describe, goalsFrom, grouped, redact, short, storyFrom, wordDiff } from '../hooks/panel'
+import { measure, wrap } from '../hooks/ink'
+import * as sheet from '../hooks/sheet'
 
 const PANE = {
   plugin: 'keep-my-ideas',
@@ -103,11 +105,17 @@ const turn = (extra: object) => ({ answer: '', durationMs: 1, isAborted: false, 
 /** Unfolds everything that is not about ideas. */
 const unfold = async ($: any) => {
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  if ((await text(ui)) && (await ui.find({ type: 'Button', text: /▸ More/ }))) await ui.press({ key: 'details' })
+  if ((await text(ui)) && (await ui.find({ type: 'Button', text: /▸ More|Show more/ }))) await ui.press({ key: 'details' })
   await ui.unmount()
 }
 
-const text = async (ui: any) => (await ui.findAll({ type: 'Text' })).map((t: any) => t.text).join('\n')
+/** Everything the panel says: its words, and what its pictures say to someone who cannot see them. */
+const text = async (ui: any) => {
+  const words = (await ui.findAll({ type: 'Text' })).map((t: any) => t.text)
+  const pictures = (await ui.findAll({ type: 'Svg' })).map((p: any) => p.props.alt)
+
+  return [...pictures, ...words].join('\n')
+}
 
 test('one skill run fills the whole panel', async ($, on) => {
   const state = engine(on)
@@ -183,8 +191,8 @@ test('a Write counts real line changes, and auto-open can be turned off', async 
   await unfold($)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   const seen = await text(ui)
-  expect(seen).toMatch(/\+1/)
-  expect(seen).toMatch(/−1/)
+  expect(seen).toMatch(/1 added/)
+  expect(seen).toMatch(/1 removed/)
   await ui.unmount()
 })
 
@@ -268,7 +276,7 @@ test('the open panel keeps itself current', async ($, on) => {
   await $.command.run({ command: 'ideas-panel', args: '' } as any)
   state.changes = [{ id: 'z', file: 'ideas.md', before: '- Offline', after: '- Online' }]
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  expect(await text(ui)).toMatch(/as you left them/)
+  expect(await text(ui)).toMatch(/just as you left it/)
   for (let i = 0; i < 8; i++) await state.clock.advance(2000) // no reply, no button: only the timer
   expect(await text(ui)).toMatch(/Changed in ideas.md/)
   await ui.unmount()
@@ -298,6 +306,7 @@ test('the growth log draws real history entries', async ($, on) => {
   await $.command.run({ command: 'ideas-panel', args: '' } as any)
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ ...PANE, surface })
+    if (surface === 'desktop') await ui.press({ key: 'details' })
     const seen = await text(ui)
     expect(seen).toMatch(/Growth log/)
     expect(seen).toMatch(/Kept new · ideas\.md/)
@@ -334,7 +343,7 @@ test('ideas come first and the rest is folded away', async ($, on) => {
   await $.command.run({ command: 'ideas-panel', args: '' } as any)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   const seen = await text(ui)
-  expect(seen).toMatch(/Needs your review/)
+  expect(seen).toMatch(/1 idea changed/)
   expect(seen).not.toMatch(/model-x/)
   await ui.press({ key: 'details' })
   expect(await text(ui)).toMatch(/model-x/)
@@ -361,7 +370,7 @@ test('every running session is listed with what worked and what failed', async (
   expect(shown).toContain('Your other chats')
   expect(shown).toContain('shop')
   expect(shown).toContain('Failed: npm test')
-  expect(shown).toContain('Last step failed')
+  expect(shown).toContain('Stuck')
   expect(shown.includes('old\n')).toBe(false)
 })
 
@@ -396,16 +405,16 @@ test('the panel tells this chat’s own story, request by request', async ($, on
   await $.turn.start({ turnId: 't' } as never)
   await $.tool.call({ tool: 'Edit', file_path: '/work/header.css', old_string: 'a', new_string: 'b' } as never)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  expect(await text(ui)).toMatch(/● (Working|Your ideas changed)/)
+  expect(await text(ui)).toMatch(/^(Working|Your ideas changed)/)
   expect(await text(ui)).toMatch(/Right now/)
   await $.turn.complete(turn({ turnId: 't' }) as never)
   await $.prompt.submit({ text: 'Now run the tests' } as never)
   await $.tool.call({ tool: 'Bash', command: 'npm test' })
   const shown = await text(ui)
   expect(shown).toMatch(/Started with: Make the header blue/)
-  expect(shown).toMatch(/2 requests/)
+  expect(shown).toMatch(/1\. Make the header blue/)
   expect(shown).toMatch(/changed header\.css/)
-  expect(shown).toMatch(/0 steps worked, 1 failed/)
+  expect(shown).toMatch(/2\. Now run the tests\. 0 steps, 1 failed/)
   expect(state.opened > 0).toBe(true)
 })
 
@@ -456,4 +465,16 @@ test('full screen, small and off the screen, chosen in the panel', async ($, on)
   expect(state.closed).toBe(before + 1)
   await $.session.attach({ surface: 'desktop', clientId: 'a' } as never).catch(() => {})
   expect(state.opened).toBe(opens)
+})
+
+test('pictures stay small enough to send, and words the fonts lack still show', () => {
+  const long = 'Explain — “quotes”, café, 日本語 and 🌱 ' + 'word '.repeat(60)
+  const many = Array.from({ length: 14 }, (_, i) => ({ number: i + 1, text: long, note: long, state: 'done' }))
+  for (const picture of [sheet.hero(1100, { title: long, first: long, about: long, mood: 'working', word: 'Working', flags: many }), sheet.asks(640, many, '14 requests'), sheet.now(300, { busy: true, step: long, marks: '+x-'.repeat(8), note: long, kinds: [['Looked at', 9]] })]) {
+    expect(picture.source.length < 131_072).toBe(true)
+    expect(picture.source).not.toMatch(/NaN|undefined/)
+  }
+  expect(sheet.asks(400, many.slice(0, 1), '').source).toMatch(/日本語/)
+  expect(wrap('sans', 14, long, 200, 2).length).toBe(2)
+  expect(wrap('sans', 14, long, 200, 2).every(line => measure('sans', 14, line) <= 200)).toBe(true)
 })

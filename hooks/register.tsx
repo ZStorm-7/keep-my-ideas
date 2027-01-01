@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import { EMPTY, FORGET_MS, LIVE_MS, add, askInto, askedText, endRequest, stepInto, storyFrom, describe, goalStep, goalsFrom, isDeclined, isUiFile, limitName, lineDiff, redact, short } from './panel'
+import { EMPTY, FORGET_MS, LIVE_MS, add, askInto, askedText, endRequest, stepInto, storyFrom, takesPictures, describe, goalStep, goalsFrom, isDeclined, isUiFile, limitName, lineDiff, redact, short } from './panel'
 import { draw } from './view'
 import type { Board, IdeaChange, Limit, Live } from '../types'
 
@@ -203,7 +203,7 @@ async function own($: EngineInterface) {
   const id = await $.session.id()
   const was = await read($, board)
   if (was.me === id) return
-  const fresh = was.me === '' ? was : { ...EMPTY, cwd: was.cwd, shot: was.shot, limits: was.limits, warned: was.warned, codex: was.codex, protected: was.protected, history: was.history, hidden: was.hidden }
+  const fresh = was.me === '' ? was : { ...EMPTY, cwd: was.cwd, shot: was.shot, limits: was.limits, warned: was.warned, codex: was.codex, protected: was.protected, history: was.history, hidden: was.hidden, pictureButtons: was.pictureButtons }
   const rows = was.me === '' && was.requests.length > 0 ? [] : await $.session.messages().catch(() => [])
   await change($, () => ({ ...storyFrom(fresh, Array.isArray(rows) ? (rows as never) : []), me: id }))
   await facts($)
@@ -214,8 +214,9 @@ async function facts($: EngineInterface) {
   const model = await $.session.model().catch(() => '')
   const { cwd } = await read($, board)
   const git = await $.process.run(['git', '-C', cwd || '.', 'rev-parse', '--abbrev-ref', 'HEAD'], { timeoutMs: 5000 }).catch(() => null)
+  const version = await $.session.version().then(v => String(v.version), () => '')
   const branch = git && git.exitCode === 0 && /^[\w./-]+$/.test(git.stdout.trim()) ? git.stdout.trim() : ''
-  await change($, now => ({ ...now, model: typeof model === 'string' ? model : '', branch }))
+  await change($, now => ({ ...now, model: typeof model === 'string' ? model : '', branch, pictureButtons: takesPictures(version) }))
 }
 
 async function refreshUsage($: EngineInterface) {

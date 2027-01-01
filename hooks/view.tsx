@@ -4,7 +4,9 @@ import type { EngineInterface, RenderChildren, RenderInput } from 'claude-code'
 
 import { count, grouped, limitName, minutes, short, spark, tokenLine, wordDiff } from './panel'
 import type { Part } from './panel'
-import { badgeSvg, chatSvg, gardenSvg, vineSvg } from './garden'
+import { C } from './ink'
+import * as sheet from './sheet'
+import type { Picture } from './sheet'
 import type { Agent, Board, IdeaChange, Live, Request, Run, Tokens } from '../types'
 
 export type Actions = {
@@ -407,33 +409,330 @@ export function draw(
   const controls = (
     <Box gap={2} flexWrap="wrap" justifyContent="flex-end">
       {placement !== 'full' && link('seat-full', '⤢ Full screen', () => act.seat('full'), INK.dim)}
-      {(placement === 'full' || placement === 'widget') && link('seat-side', '▥ Side', () => act.seat('side'), INK.dim)}
-      {placement !== 'widget' && Svg && link('seat-small', '▫ Small', () => act.seat('small'), INK.dim)}
+      {placement === 'full' && link('seat-side', '▥ Side', () => act.seat('side'), INK.dim)}
       {link('seat-hide', '✕ Hide', act.hide, INK.dim)}
     </Box>
   )
 
-  // The small card: only what a glance needs.
-  if (placement === 'widget') {
-    return (
-      <Box flexDirection="column" gap={1} paddingX={2} paddingY={1} backgroundColor={INK.page}>
-        <Box justifyContent="space-between" gap={1}>
-          <Text bold color={moodColor}>{`● ${moodWord}`}</Text>
-          {dim(project)}
+  // ---------- In the apps the panel is drawn: its own type, smooth bars, plants. The terminal keeps the plain one below. ----------
+  if (Svg) {
+    const show = (p: Picture) => <Svg source={p.source} alt={p.alt} />
+    const press = (key: string, words: string, look: 'filled' | 'outline' | 'chosen' | 'quiet', onPress: () => unknown) => {
+      const p = sheet.button(words, look)
+
+      // Versions that take only words in a button get words, in a box of the same look.
+      if (!b.pictureButtons) {
+        const fill = look === 'filled' ? C.green : look === 'quiet' ? C.stone : C.card
+
+        return (
+          <Box borderStyle="round" borderColor={look === 'outline' ? C.green : fill} backgroundColor={fill} paddingX={1}>
+            <Button key={key} plain onPress={onPress}>
+              <Text weight="semibold" color={look === 'filled' ? C.card : look === 'quiet' ? C.soft : C.dark}>
+                {words}
+              </Text>
+            </Button>
+          </Box>
+        )
+      }
+
+      return (
+        <Button key={key} plain label={words} onPress={onPress}>
+          <Svg source={p.source} width={p.width} height={p.height} alt={words} />
+        </Button>
+      )
+    }
+    const seats = (
+      <Box justifyContent="flex-end">
+        <Box borderStyle="round" borderColor={C.stone} backgroundColor={C.stone}>
+          {press('seat-full', 'Full', placement === 'full' ? 'chosen' : 'quiet', () => act.seat('full'))}
+          {press('seat-side', 'Side', placement === 'full' || placement === 'widget' ? 'quiet' : 'chosen', () => act.seat('side'))}
+          {press('seat-small', 'Small', placement === 'widget' ? 'chosen' : 'quiet', () => act.seat('small'))}
+          {press('seat-hide', 'Hide', 'quiet', act.hide)}
         </Box>
-        {latest && (
-          <Text bold color={INK.text} maxLines={2}>
-            {latest.text}
-          </Text>
+      </Box>
+    )
+    // A column is about eight pixels. A little too wide is right: a picture is fitted down to its place, never stretched up.
+    const all = Math.max(240, Math.min(1400, Math.round((e.props.bodyColumns - 2) * 8)))
+    const title = latest ? latest.text : 'Ask for something, and this panel will follow it'
+
+    if (placement === 'widget') {
+      return (
+        <Box flexDirection="column" gap={1} paddingX={1} paddingY={1} backgroundColor={C.ground}>
+          {show(sheet.glance(Math.min(all, 420), { title, word: moodWord, mood, step, marks, share: b.goals.length > 0 ? [done, b.goals.length] : null }))}
+          {seats}
+        </Box>
+      )
+    }
+
+    const two = placement === 'full' && e.props.bodyColumns >= 100
+    const left = two ? Math.round(all * 0.58) : all
+    const right = two ? Math.round(all * 0.4) : all
+    const count0 = b.worked + b.failed
+    const busyFor = b.busy && latest && latest.at > 0 ? `, ${minutes(now - latest.at)}` : ''
+    const asked = b.requests.map((r, i) => ({
+      number: i + 1,
+      text: r.text,
+      state: r.state,
+      note: [took(r), r.worked + r.failed > 0 ? `${plural(r.worked, 'step')}${r.failed > 0 ? `, ${r.failed} failed` : ''}` : '', r.files.length > 0 ? `changed ${r.files.slice(-3).map(base).join(', ')}${r.files.length > 3 ? ` and ${r.files.length - 3} more` : ''}` : ''].filter(Boolean).join(' · '),
+    }))
+    const LIVE = { working: ['Working', C.mint], ready: ['Ready', C.sky], stuck: ['Stuck', C.pink] } as const
+    const AGENT: Record<string, [string, string]> = { running: ['Working', C.mint], waiting: ['Waiting', C.butter], failed: ['Failed', C.pink], idle: ['Done', C.stone] }
+
+    const ideaBlock = (wide: number) => (
+      <Box flexDirection="column" gap={1}>
+        {show(sheet.ideas(wide, plants, needs > 0 ? `${plural(needs, 'idea')} changed` : files > 0 ? 'Your ideas, still yours' : 'Keep your ideas safe', needs > 0 ? 'Look at each one, then keep the new words or bring yours back.' : files > 0 ? `${plural(files, 'file')} protected, just as you left ${files === 1 ? 'it' : 'them'}.` : 'Say: protect my ideas in PLAN.md', needs > 0))}
+        {b.ideas.map(one => {
+          const words = wordDiff(one.before, one.after ?? '(removed)')
+          const shown = b.preview?.id === one.id ? b.preview : null
+
+          return (
+            <Box flexDirection="column" gap={1} borderStyle="round" borderColor={C.card} backgroundColor={C.card} paddingX={2} paddingY={1}>
+              <Text weight="semibold" color={C.ink}>{`Changed in ${one.file}`}</Text>
+              {side('Your words', words.before, C.mint)}
+              {side('Now in the file', words.after, C.butter)}
+              {shown !== null && (
+                <Box flexDirection="column">
+                  {dim('Restoring will change these lines:')}
+                  {shown.lines.map(line => (
+                    <Text color={line.startsWith('+') ? INK.green : line.startsWith('-') ? INK.red : INK.dim}>{line || ' '}</Text>
+                  ))}
+                </Box>
+              )}
+              <Box gap={1} flexWrap="wrap">
+                {shown === null ? press(`restore-${one.id}`, 'Restore mine', 'filled', () => act.preview(one.id)) : press(`confirm-${one.id}`, 'Confirm restore', 'filled', () => act.restore(one.id))}
+                {shown !== null && press(`cancel-${one.id}`, 'Cancel', 'outline', act.cancel)}
+                {press(`keep-${one.id}`, 'Keep new', 'outline', () => act.keep(one.id))}
+              </Box>
+            </Box>
+          )
+        })}
+        {b.ideasNote !== '' && files > 0 && dim(b.ideasNote)}
+        {files > 0 && <Box justifyContent="flex-end">{press('refresh', 'Check again', 'outline', act.refresh)}</Box>}
+      </Box>
+    )
+
+    const main = (
+      <Box flexDirection="column" gap={1}>
+        {needs > 0 && ideaBlock(left)}
+        {show(
+          sheet.now(left, {
+            busy: b.busy,
+            step: step === '' ? 'No steps yet. What it does will show here as it happens.' : step,
+            marks,
+            note: `${plural(count0, 'step')}${b.failed > 0 ? `, ${b.failed} failed` : ''}${busyFor}`,
+            kinds: kinds.filter(([kind]) => (b.kinds[kind] ?? 0) > 0).map(([kind, label]) => [label, b.kinds[kind]!]),
+          }),
         )}
-        {step !== '' && (
-          <Text color={INK.dim} wrap="truncate-end">
-            {step}
-          </Text>
+        {b.goals.length > 0 && show(sheet.plan(left, b.goals, done))}
+        {errors.length > 0 && show(sheet.troubles(left, errors, `${b.problems.length} in this chat`))}
+        {errors.length > 0 && <Box justifyContent="flex-end">{press('clear', 'Clear these', 'outline', act.clear)}</Box>}
+        {asked.length > 0 && show(sheet.asks(left, asked.slice(two ? -10 : -5).reverse(), plural(asked.length, 'request')))}
+        {b.changes.length > 0 && show(sheet.files(left, b.changes.slice(-7).reverse().map(c => ({ name: base(c.file), added: c.added, removed: c.removed })), plural(b.changes.length, 'file')))}
+      </Box>
+    )
+    const rest = (
+      <Box flexDirection="column" gap={1}>
+        {show(
+          sheet.limits(
+            right,
+            [
+              ...(b.context === null ? [] : [{ name: 'This chat’s memory', percent: b.context, note: b.contextTokens > 0 ? `${count(b.contextTokens)} of ${count(b.contextWindow)} tokens` : '' }]),
+              ...b.limits.map(l => ({ name: capital(`${limitName(l.kind)} limit`), percent: l.percent, note: until(l.resetsAt, now) })),
+            ],
+            [...(tokens > 0 ? [[count(tokens), 'tokens here'] as [string, string]] : []), ...(b.cost !== null ? [[`$${b.cost.toFixed(2)}`, 'estimated cost'] as [string, string]] : [])],
+          ),
         )}
-        {strip(marks)}
-        {b.goals.length > 0 && <Progress label="Plan" value={done} max={b.goals.length} color={INK.leaf} valueText={`${done} of ${b.goals.length}`} />}
-        {controls}
+        {b.agents.length > 0 &&
+          show(
+            sheet.people(
+              right,
+              'Helpers',
+              b.agents.slice(0, 6).map(a => {
+                const [word, tone] = AGENT[a.status] ?? AGENT.idle!
+
+                return { name: nameOf(a.id), text: `${a.task} · ${count(a.tokens)} tokens`, word, tone }
+              }),
+              C.card,
+              plural(b.agents.length, 'agent'),
+            ),
+          )}
+        {needs === 0 && ideaBlock(right)}
+        {others.length > 0 &&
+          show(
+            sheet.people(
+              right,
+              'Your other chats',
+              others.slice(0, 6).map(o => ({ name: o.project, text: o.state === 'stuck' && o.lastFailed ? `${o.asked ? `${o.asked}. ` : ''}Failed: ${o.lastFailed}` : o.asked || (o.lastWorked && `Last: ${o.lastWorked}`), word: LIVE[o.state][0], tone: LIVE[o.state][1] })),
+              C.card,
+              `${others.length} open`,
+            ),
+          )}
+        <Box>{press('details', b.details ? 'Show less' : 'Show more', 'outline', act.toggle)}</Box>
+        {b.details && (
+          <Box flexDirection="column" gap={1}>
+      {b.agents.length > 0 &&
+        block(
+        'Helpers',
+        'Last 24 steps',
+        <Box flexDirection="column">
+          {b.agents.map(agent)}
+        </Box>,
+      )}
+      {b.history.length > 0 &&
+        card(
+          'log',
+          INK.line,
+          'Growth log',
+          undefined,
+          <Box flexDirection="column">
+            {b.history.slice(0, 4).map(entry => {
+              const [mark, color, word] = eventWord(entry.event)
+
+              return (
+                <Box flexDirection="column" marginTop={1}>
+                  <Box justifyContent="space-between" gap={1}>
+                    <Text bold color={color} wrap="truncate-end">{`${mark} ${word} · ${entry.file}`}</Text>
+                    {dim(since(entry.at * 1000, now))}
+                  </Box>
+                  <Text color={INK.dim} wrap="truncate-end">
+                    {entry.event === 'restored' ? entry.before : entry.after}
+                  </Text>
+                </Box>
+              )
+            })}
+          </Box>,
+        )}
+      {receipt &&
+        block(
+          'Skill summary',
+          receipt.endedAt ? `Took ${minutes(receipt.endedAt - receipt.startedAt)}` : `● Running ${minutes(now - receipt.startedAt)}`,
+          <Box flexDirection="column">
+            <Text bold color={INK.text}>
+              {receipt.skill}
+            </Text>
+            {say(`${plural(receipt.files.length, 'file')} changed · ${plural(receipt.errors, 'error')} · ${plural(receipt.agents.length, 'agent')}`)}
+            {receipt.files.slice(0, 5).map(file => dim(short(file.replace(`${b.cwd}/`, ''))))}
+            {Object.entries(receipt.tokens).map(([model, t]) => dim(`${model}: ${count(total(t))} tokens (estimate)`))}
+          </Box>,
+        )}
+      {b.shot.target !== '' &&
+        block(
+          'Before and after',
+          undefined,
+          <Box flexDirection="column">
+            {dim(short(b.shot.target))}
+            {b.shot.note !== '' && say(b.shot.note)}
+            {Image !== undefined &&
+              [
+                ['Before', b.shot.before],
+                ['After', b.shot.after],
+              ].map(
+                ([title, file]) =>
+                  file !== '' && (
+                    <Box flexDirection="column">
+                      <Text bold color={INK.text}>
+                        {title}
+                      </Text>
+                      <Image
+                        source={{ file: file!, format: 'png' }}
+                        columns={Math.max(10, Math.min(255, wide))}
+                        rows={Math.max(4, Math.min(255, Math.round(wide * 0.31)))}
+                        alt={`${title} picture: use Open side by side`}
+                      />
+                    </Box>
+                  ),
+              )}
+            {b.shot.page !== '' && link('compare', 'Open side by side', act.compare)}
+          </Box>,
+        )}
+
+      {tokens > 0 &&
+        block(
+          'Tokens by model',
+          'Updates after each reply',
+          <Box flexDirection="column">
+            {Object.entries(b.models).map(([model, t]) => say(`${model}: ${tokenLine(t)}`))}
+            {Object.entries(b.byAgent).map(([id, t]) => (
+              <Box justifyContent="space-between">
+                {dim(id === 'main' ? 'Main chat' : nameOf(id))}
+                {dim(count(total(t)))}
+              </Box>
+            ))}
+          </Box>,
+        )}
+
+      {b.codex.sessions > 0 &&
+        block(
+          'Codex',
+          'Last 7 days',
+          <Box flexDirection="column">
+            {b.codex.limits.length > 0 &&
+              usage(
+                b.codex.limits.map(l => ({
+                  name: capital(`${limitName(l.kind)} limit`),
+                  percent: l.percent,
+                  color: level(l.percent, INK.blue)[1],
+                  note: until(l.resetsAt, now),
+                })),
+              )}
+            {Object.entries(b.codex.models).map(([model, t]) => say(`${model}: ${tokenLine(t)}`))}
+          </Box>,
+        )}
+
+      {b.activity.length > 0 &&
+        block(
+          'Activity',
+          'Newest first',
+          <Box flexDirection="column">
+            {b.activity
+              .slice(-6)
+              .reverse()
+              .map(line => (
+                <Box gap={1}>
+                  <Text color={line.startsWith('✗') ? INK.red : line.startsWith('⊘') ? INK.dim : INK.green}>{line.slice(0, 1)}</Text>
+                  <Text color={INK.dim} wrap="truncate-end">
+                    {line.slice(2)}
+                  </Text>
+                </Box>
+              ))}
+          </Box>,
+        )}
+      {quiet.length > 0 && dim(`Nothing yet in: ${quiet.join(', ')}.`)}
+      {b.shot.target === '' && dim('Screenshots before and after: /ideas-shot followed by a page or file.')}
+          </Box>
+        )}
+      </Box>
+    )
+
+    return (
+      <Box flexDirection="column" gap={1} paddingX={1} paddingY={1} backgroundColor={C.ground} minHeight={e.props.scroll?.bodyRows}>
+        {seats}
+        {show(
+          sheet.hero(all, {
+            title,
+            first: first && first !== latest ? first.text : '',
+            about: [b.branch || project, b.model.replace(/^claude-/, '').replace(/-\d{8}$/, '')].filter(Boolean).join(' · '),
+            mood,
+            word: moodWord,
+            flags: b.requests.map((r, i) => ({ number: i + 1, state: r.state })),
+          }),
+        )}
+        {two ? (
+          <Box gap={2} alignItems="flex-start">
+            <Box flexDirection="column" width="59%">
+              {main}
+            </Box>
+            <Box flexDirection="column" width="40%">
+              {rest}
+            </Box>
+          </Box>
+        ) : (
+          <Box flexDirection="column" gap={1}>
+            {main}
+            {rest}
+          </Box>
+        )}
+        {show(sheet.meadow(all, 'Only about this chat. It all stays on your computer.'))}
       </Box>
     )
   }
@@ -444,11 +743,9 @@ export function draw(
         null,
         undefined,
         <Box flexDirection="column">
-          {Svg && <Svg source={gardenSvg(plants)} alt={`Your ideas, still yours. ${files} protected, ${needs} waiting for you.`} />}
           <Box gap={1} flexWrap="wrap" alignItems="center">
-            {Svg && <Svg source={badgeSvg(needs > 0)} width={22} height={22} alt={needs > 0 ? 'attention' : 'all clear'} />}
             <Text bold size="title" color={needs > 0 ? INK.amber : INK.green}>
-              {`${Svg ? '' : needs > 0 ? '❦ ' : '✓ '}${needs > 0 ? 'Needs your review' : 'Nothing to review'}`}
+              {`${needs > 0 ? '❦ ' : '✓ '}${needs > 0 ? 'Needs your review' : 'Nothing to review'}`}
             </Text>
             {needs > 0 && (
               <Text color={INK.amber} backgroundColor={INK.honey}>{` ${needs} change${needs > 1 ? 's' : ''} `}</Text>
@@ -771,7 +1068,6 @@ export function draw(
   return (
     <Box flexDirection="column" gap={1} paddingX={1} paddingY={1} backgroundColor={INK.page} minHeight={e.props.scroll?.bodyRows}>
       {controls}
-      {Svg && <Svg source={chatSvg({ project, marks, mood })} width={placement === 'full' ? 500 : undefined} alt={`${project}: ${moodWord}. ${b.worked} steps worked, ${b.failed} failed.`} />}
       <Box flexDirection="column">
         <Text bold color={moodColor}>{`● ${moodWord}${b.busy && latest && latest.at > 0 ? ` for ${minutes(now - latest.at)}` : ''}`}</Text>
         <Text bold size="title" color={INK.text} maxLines={3}>
@@ -801,7 +1097,6 @@ export function draw(
         </Box>
       )}
 
-      {Svg && <Svg source={vineSvg()} alt="a vine" />}
       {dim('Only about this chat. Everything stays on your computer.')}
     </Box>
   )
