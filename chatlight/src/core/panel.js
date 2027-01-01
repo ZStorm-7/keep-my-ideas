@@ -6,7 +6,7 @@ const path = require('node:path')
 const { execFile } = require('node:child_process')
 
 const NAME = 'keep-my-ideas@keep-my-ideas'
-const STEPS = [['plugin', 'marketplace', 'add', 'ZStorm-7/keep-my-ideas'], ['plugin', 'marketplace', 'update', 'keep-my-ideas'], ['plugin', 'install', NAME]]
+const STEPS = [['plugin', 'marketplace', 'add', 'ZStorm-7/sprigwatch'], ['plugin', 'marketplace', 'update', 'keep-my-ideas'], ['plugin', 'install', NAME]]
 
 const list = dir => {
   try {

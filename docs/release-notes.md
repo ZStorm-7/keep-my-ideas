@@ -5,13 +5,13 @@
 Mac, in Terminal:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ZStorm-7/keep-my-ideas/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/ZStorm-7/sprigwatch/main/install.sh | sh
 ```
 
 Windows (beta, not yet tested by a person), in PowerShell:
 
 ```powershell
-irm https://raw.githubusercontent.com/ZStorm-7/keep-my-ideas/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/ZStorm-7/sprigwatch/main/install.ps1 | iex
 ```
 
 Or download a file below: `arm64` is for Macs with an Apple chip, `x64` for Intel Macs.

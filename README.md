@@ -5,7 +5,7 @@ A garden for your AI chats. Its **Keep My Ideas** feature keeps your ideas as yo
 - **Chatlight** is a strip at the top of your screen. It shows what your Claude Code, Codex and Gemini CLI chats are doing, in Claude or out of it: who needs you, who is stuck, and how much of your limits is used. [Any other AI tool](chatlight/OTHER-TOOLS.md) can join in.
 - **The panel** sits inside each Claude Code chat and follows only that chat: what you asked, what it is doing now, its plan, the files it changed, what went wrong. It also notices when the agent changes your ideas, and lets you restore yours.
 
-[![Tests](https://github.com/ZStorm-7/keep-my-ideas/actions/workflows/test.yml/badge.svg)](https://github.com/ZStorm-7/keep-my-ideas/actions/workflows/test.yml)
+[![Tests](https://github.com/ZStorm-7/sprigwatch/actions/workflows/test.yml/badge.svg)](https://github.com/ZStorm-7/sprigwatch/actions/workflows/test.yml)
 
 | Chatlight, at the top of the screen | The panel, inside a chat |
 |---|---|
@@ -17,7 +17,7 @@ Both pictures use made-up chats. The panel's letters are Young Serif and Shantel
 Nothing is installed and none of your files are touched.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ZStorm-7/keep-my-ideas/main/scripts/kmi.py | python3 - demo
+curl -fsSL https://raw.githubusercontent.com/ZStorm-7/sprigwatch/main/scripts/kmi.py | python3 - demo
 ```
 
 **Status:** early version 0.13, being tested by its author. Free and open source under the [MIT license](LICENSE).
@@ -26,24 +26,24 @@ curl -fsSL https://raw.githubusercontent.com/ZStorm-7/keep-my-ideas/main/scripts
 **Mac.** One command in Terminal gives you Chatlight, the panel (if Claude or Claude Code is installed) and the `kmi` command. Run it again to update. Already chatting with Claude Code? You can also paste the command into a chat and ask it to run it. [Read the script](install.sh) first if you like.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ZStorm-7/keep-my-ideas/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/ZStorm-7/sprigwatch/main/install.sh | sh
 ```
 
-**Windows (beta).** In PowerShell. Built automatically, but not yet tested by a person: please [say what breaks](https://github.com/ZStorm-7/keep-my-ideas/issues).
+**Windows (beta).** In PowerShell. Built automatically, but not yet tested by a person: please [say what breaks](https://github.com/ZStorm-7/sprigwatch/issues).
 
 ```powershell
-irm https://raw.githubusercontent.com/ZStorm-7/keep-my-ideas/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/ZStorm-7/sprigwatch/main/install.ps1 | iex
 ```
 
 Either one brings the other: the first time Chatlight opens it adds the panel to Claude Code (and says so), and the panel has a button for Chatlight. Chatlight opens by itself, then again whenever you sign in; its menu bar icon turns that off. **You do not need Claude open.** Push the cursor up to the top middle of the screen to bring it down. [More about Chatlight](chatlight/README.md).
 
-You can also [download it](https://github.com/ZStorm-7/keep-my-ideas/releases/latest). The app is not signed by Apple or Microsoft, so a browser download gets a warning: on a Mac try to open it once, then choose **Open Anyway** in System Settings, Privacy & Security; on Windows choose **More info**, then **Run anyway**.
+You can also [download it](https://github.com/ZStorm-7/sprigwatch/releases/latest). The app is not signed by Apple or Microsoft, so a browser download gets a warning: on a Mac try to open it once, then choose **Open Anyway** in System Settings, Privacy & Security; on Windows choose **More info**, then **Run anyway**.
 
 ### Only the panel, in Claude Code
 Needs Claude Code and Python 3 (available as `python3`). Tested on Linux and macOS.
 
 ```bash
-claude plugin marketplace add ZStorm-7/keep-my-ideas
+claude plugin marketplace add ZStorm-7/sprigwatch
 ```
 
 ```bash
@@ -56,7 +56,7 @@ Then start a new Claude Code session. On a Mac its panel then offers **Get the t
 Get a copy that stays in one place, then run `setup` from your project folder:
 
 ```bash
-git clone https://github.com/ZStorm-7/keep-my-ideas ~/keep-my-ideas
+git clone https://github.com/ZStorm-7/sprigwatch ~/keep-my-ideas
 ```
 
 ```bash
@@ -99,7 +99,7 @@ These were written from each tool's documentation or released source and tested 
 
 ### Cursor, Copilot and other agents that read skills
 ```bash
-npx skills add ZStorm-7/keep-my-ideas
+npx skills add ZStorm-7/sprigwatch
 ```
 
 This copies the skill and its checker into your project. Ask your agent to "protect ideas.md". Installed this way, nothing is checked automatically and the agent is not stopped from answering for you; use the plugin, `setup` or `setup git` for that.
@@ -119,7 +119,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: ZStorm-7/keep-my-ideas@main
+      - uses: ZStorm-7/sprigwatch@main
         # with:
         #   files: docs/spec.md CLAUDE.md
         #   fail: "false"   # warn only

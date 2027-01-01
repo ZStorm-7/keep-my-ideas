@@ -9,7 +9,7 @@ chatlight() {
   # A shell run under Rosetta says x86_64 on a Mac with an Apple chip.
   [ "$(sysctl -n hw.optional.arm64 2>/dev/null || echo 0)" = 1 ] && arch=arm64
   file="Chatlight-mac-$arch.zip"
-  from="https://github.com/ZStorm-7/keep-my-ideas/releases/latest/download"
+  from="https://github.com/ZStorm-7/sprigwatch/releases/latest/download"
   work="$(mktemp -d)" || return 1
   echo "Downloading Chatlight (about 110 MB)..."
   curl -fL --progress-bar "$from/$file" -o "$work/$file" && curl -fsSL "$from/SHA256SUMS.txt" -o "$work/sums" || return 1
@@ -47,7 +47,7 @@ fi
 said() {
   case "$app" in
     ok) echo "Chatlight is running. Push the cursor up to the top middle of your screen." ;;
-    failed) echo "Chatlight did NOT install. You can download it from https://github.com/ZStorm-7/keep-my-ideas/releases" ;;
+    failed) echo "Chatlight did NOT install. You can download it from https://github.com/ZStorm-7/sprigwatch/releases" ;;
   esac
 }
 # Claude Code's own command. People who only use the desktop app often have none on their PATH, so look inside the app.
@@ -66,7 +66,7 @@ plugin=none
 claude_bin="$(find_claude || true)"
 if [ -n "$claude_bin" ]; then
   # "add" fails when the marketplace is already there, so only the install decides. The updates bring an old copy up.
-  "$claude_bin" plugin marketplace add ZStorm-7/keep-my-ideas </dev/null >/dev/null 2>&1 || true
+  "$claude_bin" plugin marketplace add ZStorm-7/sprigwatch </dev/null >/dev/null 2>&1 || true
   "$claude_bin" plugin marketplace update keep-my-ideas </dev/null >/dev/null 2>&1 || true
   if "$claude_bin" plugin install keep-my-ideas@keep-my-ideas </dev/null && "$claude_bin" plugin update keep-my-ideas@keep-my-ideas </dev/null; then plugin=ok; else plugin=failed; fi
 fi
@@ -78,7 +78,7 @@ kmi=ok
 if ! command -v python3 >/dev/null || ! command -v git >/dev/null; then kmi=skipped
 elif [ "$(uname -s)" = Darwin ] && [ "$(command -v git)" = /usr/bin/git ] && ! xcode-select -p >/dev/null 2>&1; then kmi=skipped
 elif [ -d "$dir/.git" ]; then git -C "$dir" pull -q --ff-only || kmi=skipped
-else git clone -q --depth 1 https://github.com/ZStorm-7/keep-my-ideas "$dir" || kmi=skipped
+else git clone -q --depth 1 https://github.com/ZStorm-7/sprigwatch "$dir" || kmi=skipped
 fi
 
 # Chatlight reads Claude Code, Codex and Gemini CLI by itself. These report to it once connected; their own hooks stay.

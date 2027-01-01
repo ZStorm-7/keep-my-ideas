@@ -25,7 +25,7 @@
       <a href="#ideas">Your ideas</a>
       <a href="#commands">Commands</a>
       <a href="#faq">FAQ</a>
-      <a href="https://github.com/ZStorm-7/keep-my-ideas">GitHub</a>
+      <a href="https://github.com/ZStorm-7/sprigwatch">GitHub</a>
     </nav>
     <button type="button" class="mode" id="mode" aria-pressed="false">Dark</button>
     <a class="btn small" href="#install">Install free</a>
@@ -154,7 +154,7 @@
   <div class="wrap">
     <h2>Every command, sorted</h2>
     <div class="tabs" role="tablist" aria-label="Command groups"><button type="button" role="tab" id="tab-start" aria-controls="pane-start" aria-selected="true">Start</button><button type="button" role="tab" id="tab-claude" aria-controls="pane-claude" aria-selected="false">Claude Code</button><button type="button" role="tab" id="tab-other" aria-controls="pane-other" aria-selected="false">Codex, Gemini and others</button><button type="button" role="tab" id="tab-mine" aria-controls="pane-mine" aria-selected="false">Your ideas</button><button type="button" role="tab" id="tab-remove" aria-controls="pane-remove" aria-selected="false">Remove</button></div>
-    <div class="pane on" role="tabpanel" id="pane-start" aria-labelledby="tab-start"><div class="cmd"><h3>Mac: install or update everything</h3><pre><code id="mac">curl -fsSL https://raw.githubusercontent.com/ZStorm-7/keep-my-ideas/main/install.sh | sh</code></pre><button type="button" class="btn small" data-copy="mac">Copy</button></div><div class="cmd"><h3>Windows (beta), in PowerShell</h3><pre><code id="win">irm https://raw.githubusercontent.com/ZStorm-7/keep-my-ideas/main/install.ps1 | iex</code></pre><button type="button" class="btn small" data-copy="win">Copy</button></div></div><div class="pane" role="tabpanel" id="pane-claude" aria-labelledby="tab-claude"><div class="cmd"><h3>Add only the panel</h3><pre><code id="plug">claude plugin marketplace add ZStorm-7/keep-my-ideas
+    <div class="pane on" role="tabpanel" id="pane-start" aria-labelledby="tab-start"><div class="cmd"><h3>Mac: install or update everything</h3><pre><code id="mac">curl -fsSL https://raw.githubusercontent.com/ZStorm-7/sprigwatch/main/install.sh | sh</code></pre><button type="button" class="btn small" data-copy="mac">Copy</button></div><div class="cmd"><h3>Windows (beta), in PowerShell</h3><pre><code id="win">irm https://raw.githubusercontent.com/ZStorm-7/sprigwatch/main/install.ps1 | iex</code></pre><button type="button" class="btn small" data-copy="win">Copy</button></div></div><div class="pane" role="tabpanel" id="pane-claude" aria-labelledby="tab-claude"><div class="cmd"><h3>Add only the panel</h3><pre><code id="plug">claude plugin marketplace add ZStorm-7/sprigwatch
 claude plugin install keep-my-ideas@keep-my-ideas</code></pre><button type="button" class="btn small" data-copy="plug">Copy</button></div><div class="cmd"><h3>Type these in a chat</h3><pre><code id="slash">/ideas-panel          open the panel
 /ideas-panel full     fill the window
 /ideas-panel hide     put it away
@@ -177,12 +177,12 @@ python3 ~/.keep-my-ideas-app/scripts/kmi.py history</code></pre><button type="bu
       <p class="lead">One prompt for Claude, ChatGPT, Codex, Gemini or any other assistant. It tells you what will change and waits for your OK.</p>
       <p class="actions"><button type="button" class="btn" data-copy="prompt">Copy the prompt</button></p>
     </div>
-    <pre class="prompt" tabindex="0"><code id="prompt">Set up Sprigwatch for me. It is a free, open source companion for AI chats: https://github.com/ZStorm-7/keep-my-ideas
+    <pre class="prompt" tabindex="0"><code id="prompt">Set up Sprigwatch for me. It is a free, open source companion for AI chats: https://github.com/ZStorm-7/sprigwatch
 1. Find out whether I am on a Mac or Windows.
 2. Read its installer (install.sh for Mac, install.ps1 for Windows) and tell me in three short lines what it changes. Wait for my OK.
 3. Then run the one command for my system:
-   Mac: curl -fsSL https://raw.githubusercontent.com/ZStorm-7/keep-my-ideas/main/install.sh | sh
-   Windows PowerShell: irm https://raw.githubusercontent.com/ZStorm-7/keep-my-ideas/main/install.ps1 | iex
+   Mac: curl -fsSL https://raw.githubusercontent.com/ZStorm-7/sprigwatch/main/install.sh | sh
+   Windows PowerShell: irm https://raw.githubusercontent.com/ZStorm-7/sprigwatch/main/install.ps1 | iex
 4. Ask which file holds my ideas, and set up protection for it for the AI tool I use, following the README.
 If you cannot run commands, give me the steps one at a time and wait for me after each.</code></pre>
   </div>
@@ -207,9 +207,9 @@ If you cannot run commands, give me the steps one at a time and wait for me afte
   <div class="wrap">
     <h2>Install in one command</h2>
     <p class="lead">You get Chatlight, the panel if Claude Code is installed, and a connection to Cursor, Copilot or OpenCode if you have them. Run it again to update.</p>
-    <div class="cmd"><h3>Mac, in Terminal</h3><pre><code id="mac2">curl -fsSL https://raw.githubusercontent.com/ZStorm-7/keep-my-ideas/main/install.sh | sh</code></pre><button type="button" class="btn small" data-copy="mac2">Copy</button></div>
-    <div class="cmd"><h3>Windows (beta), in PowerShell</h3><pre><code id="win2">irm https://raw.githubusercontent.com/ZStorm-7/keep-my-ideas/main/install.ps1 | iex</code></pre><button type="button" class="btn small" data-copy="win2">Copy</button></div>
-    <p class="note">Rather not use a terminal? <a href="https://github.com/ZStorm-7/keep-my-ideas/releases/latest">Download Chatlight</a>. The app is not signed by Apple or Microsoft, so your computer warns you the first time. On a Mac, try to open it, then choose Open Anyway in System Settings, Privacy &amp; Security. On Windows, choose More info, then Run anyway. The first time it opens, Chatlight adds the Claude panel and tells you.</p>
+    <div class="cmd"><h3>Mac, in Terminal</h3><pre><code id="mac2">curl -fsSL https://raw.githubusercontent.com/ZStorm-7/sprigwatch/main/install.sh | sh</code></pre><button type="button" class="btn small" data-copy="mac2">Copy</button></div>
+    <div class="cmd"><h3>Windows (beta), in PowerShell</h3><pre><code id="win2">irm https://raw.githubusercontent.com/ZStorm-7/sprigwatch/main/install.ps1 | iex</code></pre><button type="button" class="btn small" data-copy="win2">Copy</button></div>
+    <p class="note">Rather not use a terminal? <a href="https://github.com/ZStorm-7/sprigwatch/releases/latest">Download Chatlight</a>. The app is not signed by Apple or Microsoft, so your computer warns you the first time. On a Mac, try to open it, then choose Open Anyway in System Settings, Privacy &amp; Security. On Windows, choose More info, then Run anyway. The first time it opens, Chatlight adds the Claude panel and tells you.</p>
   </div>
 </section>
 </main>
@@ -217,7 +217,7 @@ If you cannot run commands, give me the steps one at a time and wait for me afte
 <footer>
   <div class="wrap bar">
     <p>Sprigwatch is free and open source. Not made or endorsed by Anthropic, OpenAI or Google.</p>
-    <p><a href="https://github.com/ZStorm-7/keep-my-ideas">Source code</a> <a href="https://github.com/ZStorm-7/keep-my-ideas/issues">Report a problem</a> <a href="https://github.com/ZStorm-7/keep-my-ideas/blob/main/LICENSE">MIT license</a></p>
+    <p><a href="https://github.com/ZStorm-7/sprigwatch">Source code</a> <a href="https://github.com/ZStorm-7/sprigwatch/issues">Report a problem</a> <a href="https://github.com/ZStorm-7/sprigwatch/blob/main/LICENSE">MIT license</a></p>
   </div>
 </footer>
 </body>
