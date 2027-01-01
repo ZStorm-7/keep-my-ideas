@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installs Chatlight (on a Mac), the `kmi` command, and the Claude Code plugin if Claude Code is here.
+# Installs Chatlight (on a Mac), the Claude Code plugin if Claude Code is here, and the `kmi` command.
 # Add --no-app to leave Chatlight out. Run it again to update.
 set -eu
 
@@ -39,36 +39,56 @@ said() {
     failed) echo "Chatlight did NOT install. You can download it from https://github.com/ZStorm-7/keep-my-ideas/releases" ;;
   esac
 }
-dir="${KMI_HOME:-$HOME/.keep-my-ideas-app}"
-bin="${KMI_BIN:-$HOME/.local/bin}"
-command -v git >/dev/null || { said; echo "git is needed for the rest"; exit 1; }
-command -v python3 >/dev/null || { said; echo "python3 is needed for the rest"; exit 1; }
+# Claude Code's own command. People who only use the desktop app often have none on their PATH, so look inside the app.
+find_claude() {
+  if command -v claude >/dev/null 2>&1; then command -v claude; return; fi
+  [ -x "$HOME/.local/bin/claude" ] && { echo "$HOME/.local/bin/claude"; return; }
+  support="$HOME/Library/Application Support/Claude"
+  for found in "$support"/claude-code-fixed/*/claude.app/Contents/MacOS/claude "$support"/claude-code/*/claude.app/Contents/MacOS/claude "$support"/claude-code/*/claude; do
+    [ -f "$found" ] && [ -x "$found" ] && last="$found"
+  done
+  [ -n "${last:-}" ] && echo "$last"
+}
 
-if [ -d "$dir/.git" ]; then
-  git -C "$dir" pull -q --ff-only
-else
-  git clone -q --depth 1 https://github.com/ZStorm-7/keep-my-ideas "$dir"
+# The plugin first: it needs neither the copy below nor the kmi command.
+plugin=none
+claude_bin="$(find_claude || true)"
+if [ -n "$claude_bin" ]; then
+  # "add" fails when the marketplace is already there, so only the install decides. The updates bring an old copy up.
+  "$claude_bin" plugin marketplace add ZStorm-7/keep-my-ideas </dev/null >/dev/null 2>&1 || true
+  "$claude_bin" plugin marketplace update keep-my-ideas </dev/null >/dev/null 2>&1 || true
+  if "$claude_bin" plugin install keep-my-ideas@keep-my-ideas </dev/null && "$claude_bin" plugin update keep-my-ideas@keep-my-ideas </dev/null; then plugin=ok; else plugin=failed; fi
 fi
 
-mkdir -p "$bin"
-printf '#!/bin/sh\nexec python3 "%s/scripts/kmi.py" "$@"\n' "$dir" > "$bin/kmi"
-chmod +x "$bin/kmi"
+dir="${KMI_HOME:-$HOME/.keep-my-ideas-app}"
+bin="${KMI_BIN:-$HOME/.local/bin}"
+# On a Mac without Apple's developer tools, git is only a stub that opens an installer. Do not trigger that.
+kmi=ok
+if ! command -v python3 >/dev/null || ! command -v git >/dev/null; then kmi=skipped
+elif [ "$(uname -s)" = Darwin ] && [ "$(command -v git)" = /usr/bin/git ] && ! xcode-select -p >/dev/null 2>&1; then kmi=skipped
+elif [ -d "$dir/.git" ]; then git -C "$dir" pull -q --ff-only || kmi=skipped
+else git clone -q --depth 1 https://github.com/ZStorm-7/keep-my-ideas "$dir" || kmi=skipped
+fi
 
-plugin=none
-if command -v claude >/dev/null; then
-  # "add" fails when the marketplace is already there, so only the install decides.
-  claude plugin marketplace add ZStorm-7/keep-my-ideas </dev/null || true
-  if claude plugin install keep-my-ideas@keep-my-ideas </dev/null; then plugin=ok; else plugin=failed; fi
+if [ "$kmi" = ok ]; then
+  mkdir -p "$bin"
+  printf '#!/bin/sh\nexec python3 "%s/scripts/kmi.py" "$@"\n' "$dir" > "$bin/kmi"
+  chmod +x "$bin/kmi"
 fi
 
 echo
 said
-echo "Installed the kmi command. Try it:  kmi demo"
 case "$plugin" in
-  ok) echo "Installed the Claude Code plugin. Start a new chat and its panel opens." ;;
+  ok) echo "Installed the Claude Code plugin. Quit Claude, open it again and start a chat: its panel opens." ;;
   failed) echo "The Claude Code plugin did NOT install. See the error above, then run:"
           echo "  claude plugin install keep-my-ideas@keep-my-ideas" ;;
+  none) echo "Claude Code was not found, so the panel was not installed. Install Claude, then run this command again." ;;
 esac
-case ":$PATH:" in *":$bin:"*) ;; *) echo "First add $bin to your PATH.";; esac
-echo "Then, in your project:  kmi init"
-[ "$plugin" != failed ]
+command -v python3 >/dev/null || echo "The panel's idea protection also needs python3: run  xcode-select --install"
+if [ "$kmi" = ok ]; then
+  echo "Installed the kmi command. Try it:  kmi demo"
+  case ":$PATH:" in *":$bin:"*) ;; *) echo "First add $bin to your PATH.";; esac
+else
+  echo "The optional kmi command was skipped: it needs git and python3."
+fi
+[ "$plugin" != failed ] && [ "$app" != failed ]

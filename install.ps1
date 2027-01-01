@@ -15,5 +15,7 @@ if (Get-Command claude -ErrorAction SilentlyContinue) {
   claude plugin marketplace add ZStorm-7/keep-my-ideas
   claude plugin install keep-my-ideas@keep-my-ideas
   Write-Host 'If that worked, start a new Claude Code chat and its panel opens.'
+} else {
+  Write-Host 'The claude command was not found, so the panel was not installed. See the README: Only the panel.'
 }
 Write-Host 'Chatlight is installed. Push the cursor up to the top middle of your screen.'

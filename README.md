@@ -23,7 +23,7 @@ curl -fsSL https://raw.githubusercontent.com/ZStorm-7/keep-my-ideas/main/scripts
 **Status:** early version 0.13, being tested by its author. Free and open source under the [MIT license](LICENSE).
 
 ## Install
-**Mac.** One command in Terminal gives you Chatlight, the panel (if Claude Code is there) and the `kmi` command. Run it again to update. [Read the script](install.sh) first if you like.
+**Mac.** One command in Terminal gives you Chatlight, the panel (if Claude or Claude Code is installed) and the `kmi` command. Run it again to update. Already chatting with Claude Code? You can also paste the command into a chat and ask it to run it. [Read the script](install.sh) first if you like.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/ZStorm-7/keep-my-ideas/main/install.sh | sh
