@@ -218,3 +218,4 @@ footer .bar { display: flex; justify-content: space-between; gap: 10px 30px; fle
 .quick-line code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; background: #1b291e; color: #eef2e2; border-radius: 12px; padding: 12px 14px; }
 video.shot { width: 100%; height: auto; background: #9fb89a; }
 section.first { padding-top: 140px; }
+section.lost { min-height: calc(100vh - 240px); }

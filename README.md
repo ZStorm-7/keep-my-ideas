@@ -1,5 +1,7 @@
 # Sprigwatch
 
+**[sprigwatch.deployxa.online](https://sprigwatch.deployxa.online)**: see it working and get the install command.
+
 A garden for your AI chats. Its **Keep My Ideas** feature keeps your ideas as you wrote them. Two things work together:
 
 - **Chatlight** is a strip at the top of your screen. It shows what your Claude Code, Codex and Gemini CLI chats are doing, in Claude or out of it: who needs you, who is stuck, and how much of your limits is used. [Any other AI tool](chatlight/OTHER-TOOLS.md) can join in.

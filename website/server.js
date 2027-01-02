@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const crypto = require('node:crypto')
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp4': 'video/mp4', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' }
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp4': 'video/mp4', '.woff2': 'font/woff2', '.xml': 'application/xml; charset=utf-8', '.txt': 'text/plain; charset=utf-8' }
 const PRIVATE = new Set(['server.js', 'package.json'])
 
 function fileFor(url) {
@@ -44,8 +44,16 @@ const server = http.createServer((req, res) => {
   const file = fileFor(req.url || '/')
   fs.readFile(file || '.missing', (error, body) => {
     if (error || !file) {
-      res.writeHead(404, { 'content-type': TYPES['.txt'] })
-      return res.end('Not found')
+      let page = 'Not found'
+      let type = TYPES['.txt']
+      try {
+        page = stamp(fs.readFileSync(path.join(__dirname, '404.html'), 'utf8')).replaceAll('__ORIGIN__', origin(req))
+        type = TYPES['.html']
+      } catch {
+        // Without the page, plain words will do.
+      }
+      res.writeHead(404, { 'content-type': type, 'x-content-type-options': 'nosniff', 'cache-control': 'no-cache' })
+      return res.end(req.method === 'HEAD' ? undefined : page)
     }
     const head = { 'content-type': TYPES[path.extname(file)], 'x-content-type-options': 'nosniff', 'cache-control': /\.(png|jpg|mp4|woff2)$/.test(file) ? 'public, max-age=86400' : 'no-cache' }
     // Link previews need whole addresses, and only the request knows the address the site is served from.

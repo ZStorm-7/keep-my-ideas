@@ -73,6 +73,7 @@
     }
   },
   "private": true,
+  "homepage": "https://sprigwatch.deployxa.online",
   "repository": {
     "type": "git",
     "url": "https://github.com/ZStorm-7/sprigwatch.git",
