@@ -41,22 +41,38 @@
     host.append(svg)
   }
 
-  /** Six stages: a seed in the soil up to a tree. */
-  for (const host of document.querySelectorAll('[data-grow]')) {
-    const n = Number(host.dataset.grow)
-    const svg = shape('svg', { viewBox: '0 0 100 120' }, shape('path', { class: 'soil', d: 'M8 108Q50 96 92 108' }))
-    const grown = shape('g', { class: 'grown' })
-    if (n === 0) grown.append(shape('ellipse', { class: 'heart', cx: 50, cy: 100, rx: 9, ry: 6 }))
-    else {
-      const tall = 14 + n * 15
-      grown.append(shape('path', { class: n === 5 ? 'trunk' : 'stem', d: `M50 104Q46 ${104 - tall / 2} 50 ${104 - tall}` }))
-      for (let i = 0; i < Math.min(n + 1, 5); i++) grown.append(leaf(50, 98 - i * (tall / 6), i % 2 ? -34 : -146, 16 + n * 2))
-      if (n === 3) grown.append(daisy(50, 104 - tall, 12))
-      if (n >= 4) for (let i = 0; i < (n === 5 ? 34 : 16); i++) grown.append(leaf(50 + rnd(-24, 24), 104 - tall + rnd(-14, 18), rnd(0, 360), 15, i % 3 ? 'leaf' : 'leaf pale'))
-      if (n === 5) grown.append(daisy(30, 104 - tall + 6, 6), daisy(68, 104 - tall - 4, 6))
+  /** Six stages, from a seed in the soil to an old oak. Drawn in a 100 by 120 box with the ground at 104. */
+  const path = (cls, d) => shape('path', { class: cls, d })
+  const dot = (cls, cx, cy, r) => shape('circle', { class: cls, cx, cy, r })
+  const acorn = (x, y) => shape('g', { transform: `translate(${x} ${y})` }, shape('ellipse', { class: 'heart', cy: 2.6, rx: 2.4, ry: 3.2 }), path('cap', 'M-3 1.4Q0 -2.6 3 1.4ZM0 -1.2v-1.8'))
+  /** A crown of leaves: soft clumps behind, single leaves over them. */
+  function crown(cx, cy, r, leaves) {
+    const clumps = [[0, -0.45, 0.72, 'back'], [-0.72, 0.05, 0.62, 'back'], [0.72, 0.05, 0.62, 'back'], [-0.34, 0.28, 0.66, 'mid'], [0.36, 0.26, 0.66, 'mid'], [0, -0.1, 0.72, 'front']]
+    const parts = clumps.map(([x, y, size, tone]) => dot(`clump ${tone}`, cx + x * r, cy + y * r, size * r))
+    for (let i = 0; i < leaves; i++) {
+      const turn = i * 2.39996 // spreads them evenly, never in rows
+      const far = Math.sqrt((i + 0.5) / leaves) * r * 1.08
+      parts.push(leaf(cx + Math.cos(turn) * far, cy + Math.sin(turn) * far * 0.78, (turn * 180) / Math.PI, r * 0.3, i % 3 ? 'leaf' : 'leaf pale'))
     }
-    svg.append(grown)
-    host.append(svg)
+    return parts
+  }
+  const stages = [
+    // Seed: a mound of earth, the seed, and the first white root
+    () => [path('earth', 'M28 104Q50 88 72 104Z'), path('root', 'M50 100q-2 6-7 9M50 101q3 5 2 10'), shape('ellipse', { class: 'heart', cx: 50, cy: 96, rx: 8, ry: 5.5, transform: 'rotate(-18 50 96)' }), path('stem', 'M53 92q3-6 8-6')],
+    // Sprout: two round first leaves
+    () => [path('stem', 'M50 104Q47 90 50 76'), leaf(50, 77, -158, 21), leaf(50, 77, -22, 21, 'leaf pale'), path('root', 'M50 104q-3 5-8 7M50 104q4 4 7 8')],
+    // Sapling: a young stem with leaves up both sides
+    () => [path('stem', 'M50 104Q45 76 51 48'), leaf(48, 90, -155, 22), leaf(48, 80, -26, 22, 'leaf pale'), leaf(48, 69, -150, 20, 'leaf pale'), leaf(49, 60, -30, 19), leaf(51, 49, -118, 16), leaf(51, 49, -58, 16)],
+    // Bloom: one open flower and two buds
+    () => [path('stem', 'M50 104Q46 72 50 36M49 82Q36 74 33 60M49 70Q63 64 68 50'), leaf(49, 94, -162, 26), leaf(49, 94, -18, 26, 'leaf pale'), leaf(42, 74, -120, 14, 'leaf pale'), leaf(59, 65, -40, 14), dot('heart', 33, 57, 4.5), path('leaf', 'M28 59q5 8 10 0q-5 3-10 0Z'), dot('heart', 68, 47, 4.5), path('leaf', 'M63 49q5 8 10 0q-5 3-10 0Z'), daisy(50, 30, 12)],
+    // Grove: three trees together, with grass and blossom at their feet
+    () => [path('trunk thin', 'M24 104Q22 88 25 70M76 104Q79 88 75 72'), ...crown(23, 63, 16, 14), ...crown(77, 66, 15, 13), path('trunk', 'M50 104Q47 82 50 56M49 78L38 66M50 70L61 60'), ...crown(50, 41, 23, 28), daisy(42, 34, 4), daisy(62, 45, 4), daisy(21, 58, 3.2), daisy(80, 63, 3.2), path('stem thin', 'M9 104q0-7-3-10M12 104q1-8 4-11M36 104q-1-6-4-8M64 104q1-7 4-9M89 104q-1-8-4-11M92 104q1-6 3-8'), daisy(36, 101, 3), daisy(65, 102, 3)],
+    // Old Oak: a broad trunk, roots, heavy limbs, a wide crown, acorns
+    () => [path('bark', 'M40 106C45 98 46 88 45 78C44 70 38 65 29 61L31 57C39 59 44 62 47 66C47 58 45 52 40 46L44 43C49 48 51 52 52 58C54 51 58 46 64 43L67 47C60 52 56 59 55 68C59 63 65 60 73 59L73 63C64 66 57 71 56 80C55 90 57 99 63 106C57 103 54 103 51 107C48 103 45 103 40 106Z'), path('root', 'M43 104q-9 1-15 6M60 104q9 1 14 6M50 106v6'), path('grain', 'M49 100q-1-12 1-22M53 96q-1-8 0-14'), ...crown(27, 49, 19, 17), ...crown(73, 48, 19, 17), ...crown(50, 30, 27, 38), acorn(31, 64), acorn(69, 62), acorn(52, 52), acorn(17, 55), acorn(83, 54), daisy(40, 22, 3.6), daisy(63, 31, 3.6), daisy(26, 44, 3), daisy(75, 43, 3), path('stem thin', 'M18 106q0-6-3-9M22 106q1-7 4-9M80 106q-1-6-4-9M84 106q1-6 3-8')],
+  ]
+  for (const host of document.querySelectorAll('[data-grow]')) {
+    const grown = shape('g', { class: 'grown' }, ...stages[Number(host.dataset.grow)]())
+    host.append(shape('svg', { viewBox: '0 0 100 120' }, path('soil', 'M6 108Q50 98 94 108'), grown))
   }
 
   for (const host of document.querySelectorAll('[data-specks]')) {

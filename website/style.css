@@ -129,9 +129,9 @@ h1 span { display: inline-block; color: var(--green); }
 
 /* ---- growth ---- */
 .growth { list-style: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; margin-top: 34px; position: relative; }
-.growth::before { content: ''; position: absolute; left: 4%; right: 4%; top: 108px; height: 5px; border-radius: 5px; background: linear-gradient(90deg, var(--leaf), var(--green), var(--heart)); opacity: .5; }
-.growth li { position: relative; background: var(--glass); border: 1.5px solid var(--line); border-radius: 24px; padding: 12px 12px 16px; text-align: center; }
-.growth .pot svg { display: block; width: 100%; max-width: 120px; margin: 0 auto 6px; overflow: visible; } .soil { fill: none; stroke: var(--stem); stroke-width: 3; stroke-linecap: round; }
+.growth::before { content: ''; position: absolute; left: 4%; right: 4%; top: 128px; height: 5px; border-radius: 5px; background: linear-gradient(90deg, var(--leaf), var(--green), var(--heart)); opacity: .5; }
+.growth li { position: relative; background: var(--glass); border: 1.5px solid var(--line); border-radius: 24px; padding: 22px 12px 16px; text-align: center; }
+.growth .pot svg { display: block; width: 100%; max-width: 160px; margin: 0 auto 6px; overflow: visible; } .soil { fill: none; stroke: var(--stem); stroke-width: 3; stroke-linecap: round; }
 .js .growth .grown { transform: translateY(8px); transition: transform .5s ease-out; } .js .growth.drawn .grown { transform: none; }
 .growth li:nth-child(2) .grown { transition-delay: .08s; } .growth li:nth-child(3) .grown { transition-delay: .16s; } .growth li:nth-child(4) .grown { transition-delay: .24s; } .growth li:nth-child(5) .grown { transition-delay: .32s; } .growth li:nth-child(6) .grown { transition-delay: .4s; }
 .growth p { margin: 0; font-size: 14px; color: var(--dim); } .growth .level { font-weight: 800; color: var(--green); }
@@ -219,3 +219,12 @@ footer .bar { display: flex; justify-content: space-between; gap: 10px 30px; fle
 video.shot { width: 100%; height: auto; background: #9fb89a; }
 section.first { padding-top: 140px; }
 section.lost { min-height: calc(100vh - 240px); }
+
+/* ---- the grown plants ---- */
+.clump { stroke: none; } .clump.back { fill: color-mix(in srgb, var(--stem) 72%, var(--leaf)); } .clump.mid { fill: color-mix(in srgb, var(--stem) 30%, var(--leaf)); } .clump.front { fill: var(--leaf); }
+.growth .clump + .leaf, .growth .leaf ~ .leaf { stroke-width: .8; }
+.trunk.thin { stroke-width: 4; } .stem.thin { stroke-width: 1.4; }
+.bark { fill: #8a6844; stroke: #4d3822; stroke-width: 1.4; stroke-linejoin: round; } .grain { fill: none; stroke: #4d3822; stroke-width: 1; stroke-linecap: round; }
+.growth .trunk { stroke: #7a5c3c; }
+.root { fill: none; stroke: #8a6844; stroke-width: 1.6; stroke-linecap: round; } .earth { fill: #a98a63; stroke: #6d5336; stroke-width: 1.2; }
+.cap { fill: #7a5c3c; stroke: #4d3822; stroke-width: .8; stroke-linecap: round; }
