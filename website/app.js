@@ -1,4 +1,5 @@
 'use strict'
+// Both pages share this file, so each part first checks that its piece is there.
 const demo = document.getElementById('demo')
 const status = document.getElementById('status')
 const tidy = document.getElementById('tidy')
@@ -12,11 +13,11 @@ function show(changed, words) {
   tidy.disabled = changed
   restore.disabled = !changed
 }
-tidy.addEventListener('click', () => {
+tidy?.addEventListener('click', () => {
   show(true, '3 ideas changed: Monday became Friday, and Ads and Offline mode swapped places. You did not ask for that.')
   restore.focus()
 })
-restore.addEventListener('click', () => {
+restore?.addEventListener('click', () => {
   show(false, 'Your file is back, exactly as you wrote it.')
   tidy.focus()
 })
@@ -36,6 +37,7 @@ for (const button of document.querySelectorAll('[data-copy]')) {
   })
 }
 
+if (document.getElementById('stage')) {
 // ---------- the strip that shows what it does, one state at a time ----------
 const stage = document.getElementById('stage')
 const scenes = [...stage.querySelectorAll('.scene article')]
@@ -64,6 +66,7 @@ pause.addEventListener('click', () => hold(!held))
 setInterval(() => {
   if (!held && !calm.matches && !stage.matches(':hover, :focus-within')) turn(at + 1)
 }, 6000)
+}
 
 // ---------- command groups ----------
 const tabs = [...document.querySelectorAll('[role="tab"]')]
@@ -85,7 +88,7 @@ tabs.forEach((tab, i) => {
     next.focus()
   })
 })
-choose(tabs[0])
+if (tabs.length) choose(tabs.find(t => t.id === `tab-${location.hash.slice(1)}`) || tabs[0])
 
 // ---------- cards come up as they are reached ----------
 if ('IntersectionObserver' in window) {
@@ -123,3 +126,26 @@ mode.addEventListener('click', () => {
 })
 system.addEventListener('change', label)
 label()
+
+// ---------- the command for the computer you are on ----------
+const command = document.getElementById('os-cmd')
+if (command) {
+  const platform = navigator.userAgentData?.platform || navigator.platform || ''
+  let windows = /win/i.test(platform)
+  const show = () => {
+    command.textContent = windows ? command.dataset.win : command.dataset.mac
+    document.getElementById('os-name').textContent = windows ? 'Windows (beta), in PowerShell' : 'Mac, in Terminal'
+    document.getElementById('os-swap').textContent = windows ? 'On a Mac?' : 'On Windows?'
+  }
+  document.getElementById('os-swap').addEventListener('click', () => {
+    windows = !windows
+    show()
+  })
+  show()
+}
+
+// ---------- the recording plays only while you can see it, and never if you asked for less motion ----------
+const film = document.getElementById('film')
+if (film && 'IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  new IntersectionObserver(([seen]) => (seen.isIntersecting ? film.play().catch(() => {}) : film.pause()), { threshold: 0.5 }).observe(film)
+}

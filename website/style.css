@@ -209,3 +209,12 @@ footer .bar { display: flex; justify-content: space-between; gap: 10px 30px; fle
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .js .reveal, .js .growth .grown { transform: none; } .pause, .specks { display: none; }
 }
+
+/* ---- the one command, and the second page ---- */
+.quick { max-width: 720px; margin: 28px auto 0; background: var(--card); border: 1.5px solid var(--line); border-radius: 22px; padding: 12px 14px 14px; text-align: left; box-shadow: 0 14px 30px #0f220f1f; }
+.quick-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 0 4px 8px; font-weight: 800; font-size: 14.5px; }
+.swap { border: 0; background: none; color: var(--green); font: 700 14px 'Shantell Sans', system-ui, sans-serif; text-decoration: underline; cursor: pointer; min-height: 32px; }
+.quick-line { display: flex; gap: 10px; align-items: center; }
+.quick-line code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; background: #1b291e; color: #eef2e2; border-radius: 12px; padding: 12px 14px; }
+video.shot { width: 100%; height: auto; background: #9fb89a; }
+section.first { padding-top: 140px; }

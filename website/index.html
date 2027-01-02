@@ -10,7 +10,11 @@
 <script src="garden.js" defer></script>
 <meta property="og:title" content="Sprigwatch">
 <meta property="og:description" content="See every AI chat at a glance, and get your ideas back when an agent changes them.">
-<meta property="og:image" content="img/garden.png">
+<meta property="og:type" content="website">
+<meta property="og:image" content="__ORIGIN__/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="img/icon.png">
 <link rel="stylesheet" href="style.css">
 <script src="app.js" defer></script>
@@ -25,8 +29,8 @@
       <a href="#chatlight">Top bar</a>
       <a href="#panel">Panel</a>
       <a href="#ideas">Your ideas</a>
-      <a href="#commands">Commands</a>
-      <a href="#faq">FAQ</a>
+      <a href="#install">Install</a>
+      <a href="more.html">Commands &amp; FAQ</a>
       <a href="https://github.com/ZStorm-7/sprigwatch">GitHub</a>
     </nav>
     <button type="button" class="mode" id="mode" aria-pressed="false">Dark</button>
@@ -55,8 +59,12 @@
     <p class="badge enter">Works with Claude Code, Codex, Gemini CLI and more</p>
     <h1 class="enter">A garden for your <span>AI chats</span></h1>
     <p class="lead enter">See which chat needs you, which one is stuck and how much of your limit is used. And when an agent rewrites one of your ideas, get your own words back.</p>
-    <p class="actions enter"><a class="btn" href="#install">Install free</a><button type="button" class="btn ghost" data-copy="prompt">Copy the AI prompt</button></p>
-    <p class="fact enter">Open source under the MIT license. Mac, and Windows in beta.</p>
+    <div class="quick enter">
+      <p class="quick-head"><span id="os-name">Mac, in Terminal</span><button type="button" class="swap" id="os-swap">On Windows?</button></p>
+      <div class="quick-line"><code id="os-cmd" data-mac="curl -fsSL https://raw.githubusercontent.com/ZStorm-7/sprigwatch/main/install.sh | sh" data-win="irm https://raw.githubusercontent.com/ZStorm-7/sprigwatch/main/install.ps1 | iex">curl -fsSL https://raw.githubusercontent.com/ZStorm-7/sprigwatch/main/install.sh | sh</code><button type="button" class="btn small" data-copy="os-cmd">Copy</button></div>
+    </div>
+    <p class="actions enter"><button type="button" class="btn ghost" data-copy="prompt">Copy the AI prompt instead</button></p>
+    <p class="fact enter">Free and open source. Mac, and Windows in beta.</p>
 
     <div class="stage enter" id="stage">
       <div class="notch" aria-hidden="true">
@@ -93,7 +101,7 @@
         <li><b>Go to seed.</b> At level 100 your garden starts again and earns 10% more for each generation, up to double.</li>
       </ul>
     </div>
-    <div><img class="shot" src="img/garden.png" width="1500" height="1357" loading="lazy" alt="Chatlight opened: two chats need attention"></div>
+    <video class="shot" id="film" src="img/demo.mp4" poster="img/demo.jpg" width="900" height="814" controls muted loop playsinline preload="metadata" aria-label="Twenty seconds of Chatlight: the vines, then the Garden, Sunlight and Journal pages, with made-up chats"></video>
     
   </div>
 </section>
@@ -152,49 +160,6 @@
   </div>
 </section>
 
-<section id="works" class="pattern">
-  <div class="wrap">
-    <h2>Works with the tools you use</h2>
-    <div class="scroll" tabindex="0" role="region" aria-label="Support by tool">
-    <table>
-      <thead><tr><th scope="col">Tool</th><th scope="col">Shows in Chatlight</th><th scope="col">Ideas checked after replies</th><th scope="col">Panel</th></tr></thead>
-      <tbody>
-        <tr><th scope="row">Claude Code</th><td>Yes</td><td>Yes, you confirm before a restore</td><td>Inside the app</td></tr>
-        <tr><th scope="row">Codex</th><td>Yes</td><td>Yes, after setup</td><td>Side panel</td></tr>
-        <tr><th scope="row">Gemini CLI</th><td>Yes</td><td>Yes, after setup</td><td>Side panel</td></tr>
-        <tr><th scope="row">Cursor, Copilot, OpenCode</th><td>With a connector</td><td>On commit or on request</td><td>Side panel</td></tr>
-      </tbody>
-    </table>
-    </div>
-    <p class="note">Codex and Gemini CLI were tested with a stand-in model. The Cursor, Copilot and OpenCode connectors were tested with sample events, not yet against the live tools.</p>
-    <div class="cards three">
-      <article><h3>Stays on your computer</h3><p>Chatlight reads your chat logs locally and sends nothing anywhere. It hides common kinds of keys and passwords, though not every possible secret.</p></article>
-      <article><h3>A safety net, not a lock</h3><p>It catches usual edits and commands. It watches only files you protect. Keep your own backups too.</p></article>
-      <article><h3>Early version</h3><p>Built and tested by one author. Windows is a beta: its tests run on every change, but no person has tried it yet. Reports of what breaks are welcome.</p></article>
-    </div>
-  </div>
-</section>
-
-<section id="commands" class="meadow">
-  <div class="wrap">
-    <h2>Every command, sorted</h2>
-    <div class="tabs" role="tablist" aria-label="Command groups"><button type="button" role="tab" id="tab-start" aria-controls="pane-start" aria-selected="true">Start</button><button type="button" role="tab" id="tab-claude" aria-controls="pane-claude" aria-selected="false">Claude Code</button><button type="button" role="tab" id="tab-other" aria-controls="pane-other" aria-selected="false">Codex, Gemini and others</button><button type="button" role="tab" id="tab-mine" aria-controls="pane-mine" aria-selected="false">Your ideas</button><button type="button" role="tab" id="tab-remove" aria-controls="pane-remove" aria-selected="false">Remove</button></div>
-    <div class="pane on" role="tabpanel" id="pane-start" aria-labelledby="tab-start"><div class="cmd"><h3>Mac: install or update everything</h3><pre><code id="mac">curl -fsSL https://raw.githubusercontent.com/ZStorm-7/sprigwatch/main/install.sh | sh</code></pre><button type="button" class="btn small" data-copy="mac">Copy</button></div><div class="cmd"><h3>Windows (beta), in PowerShell</h3><pre><code id="win">irm https://raw.githubusercontent.com/ZStorm-7/sprigwatch/main/install.ps1 | iex</code></pre><button type="button" class="btn small" data-copy="win">Copy</button></div></div><div class="pane" role="tabpanel" id="pane-claude" aria-labelledby="tab-claude"><div class="cmd"><h3>Add only the panel</h3><pre><code id="plug">claude plugin marketplace add ZStorm-7/sprigwatch
-claude plugin install sprigwatch@sprigwatch</code></pre><button type="button" class="btn small" data-copy="plug">Copy</button></div><div class="cmd"><h3>Type these in a chat</h3><pre><code id="slash">/ideas-panel          open the panel
-/ideas-panel full     fill the window
-/ideas-panel hide     put it away
-/ideas-panel leaves   leafy window on or off
-/ideas-shot index.html  before and after pictures</code></pre><button type="button" class="btn small" data-copy="slash">Copy</button></div></div><div class="pane" role="tabpanel" id="pane-other" aria-labelledby="tab-other"><div class="cmd"><h3>In your project, check ideas after replies</h3><pre><code id="setup">python3 ~/.keep-my-ideas-app/scripts/kmi.py setup codex
-python3 ~/.keep-my-ideas-app/scripts/kmi.py setup gemini</code></pre><button type="button" class="btn small" data-copy="setup">Copy</button></div><div class="cmd"><h3>Report other tools to Chatlight</h3><pre><code id="connect">python3 ~/.keep-my-ideas-app/scripts/chatlight.py --setup cursor
-python3 ~/.keep-my-ideas-app/scripts/chatlight.py --setup copilot
-python3 ~/.keep-my-ideas-app/scripts/chatlight.py --setup opencode</code></pre><button type="button" class="btn small" data-copy="connect">Copy</button></div></div><div class="pane" role="tabpanel" id="pane-mine" aria-labelledby="tab-mine"><div class="cmd"><h3>In your project folder</h3><pre><code id="kmi">python3 ~/.keep-my-ideas-app/scripts/kmi.py protect ideas.md
-python3 ~/.keep-my-ideas-app/scripts/kmi.py status
-python3 ~/.keep-my-ideas-app/scripts/kmi.py restore all
-python3 ~/.keep-my-ideas-app/scripts/kmi.py keep all
-python3 ~/.keep-my-ideas-app/scripts/kmi.py history</code></pre><button type="button" class="btn small" data-copy="kmi">Copy</button></div></div><div class="pane" role="tabpanel" id="pane-remove" aria-labelledby="tab-remove"><div class="cmd"><h3>Remove the Claude panel</h3><pre><code id="gone">claude plugin uninstall sprigwatch@sprigwatch</code></pre><button type="button" class="btn small" data-copy="gone">Copy</button></div><p class="note">To remove Chatlight, quit it from its menu bar icon, then delete the app.</p></div>
-  </div>
-</section>
-
 <section id="ai" class="band">
   <div class="wrap split">
     <div>
@@ -210,21 +175,6 @@ python3 ~/.keep-my-ideas-app/scripts/kmi.py history</code></pre><button type="bu
    Windows PowerShell: irm https://raw.githubusercontent.com/ZStorm-7/sprigwatch/main/install.ps1 | iex
 4. Ask which file holds my ideas, and set up protection for it for the AI tool I use, following the README.
 If you cannot run commands, give me the steps one at a time and wait for me after each.</code></pre>
-  </div>
-</section>
-
-<section id="faq" class="pattern">
-  <div class="wrap narrow">
-    <h2>Questions</h2>
-    <details><summary>Is the panel available in Codex and other AI tools?</summary><p>Yes, as Chatlight's side panel. Only Claude Code lets a panel live inside its own window, so for other tools it docks at the edge of your screen. It shows the chat's state, steps, files and usage, and your protected ideas with Restore mine and Keep new. It needs Python 3 for the ideas.</p></details><details><summary>Does it work with ChatGPT or Claude in a web browser?</summary><p>Not for watching chats. Chatlight reads the logs that coding tools keep on your computer, and web chats keep theirs online. The prompt above still helps a web chat walk you through setup.</p></details><details><summary>Does it work on Windows?</summary><p>Chatlight and the idea checker run on Windows, as a beta. Their tests run on Windows on every change, but no person has tried it on a Windows computer yet. Jumping to a terminal window is not available there.</p></details><details><summary>Where do my chats go?</summary><p>Nowhere. Everything is read on your computer.</p></details><details><summary>Is it free?</summary><p>Yes. It is open source under the MIT license.</p></details>
-  </div>
-</section>
-
-<section id="next" class="band">
-  <div class="wrap">
-    <h2>Growing next</h2>
-    <p class="lead">Ideas that are not built yet.</p>
-    <div class="cards three"><article><h3>Rank rewards</h3><p>New plant types and flower colours at each rank.</p></article><article><h3>Golden flower</h3><p>A rare bloom worth triple XP.</p></article><article><h3>Beat last week</h3><p>Race your own score from the week before.</p></article><article><h3>Fewer warnings</h3><p>A signed app and a listing in Anthropic's plugin directory.</p></article><article><h3>Web chats</h3><p>A browser add-on, so ChatGPT and claude.ai chats can join the garden.</p></article><article><h3>Your language</h3><p>The strip and panel in more languages.</p></article></div>
   </div>
 </section>
 
@@ -244,7 +194,7 @@ If you cannot run commands, give me the steps one at a time and wait for me afte
   <div class="bed" data-bed aria-hidden="true"></div>
   <div class="wrap bar">
     <p>Sprigwatch is free and open source. Not made or endorsed by Anthropic, OpenAI or Google.</p>
-    <p><a href="https://github.com/ZStorm-7/sprigwatch">Source code</a> <a href="https://github.com/ZStorm-7/sprigwatch/issues">Report a problem</a> <a href="https://github.com/ZStorm-7/sprigwatch/blob/main/LICENSE">MIT license</a></p>
+    <p><a href="more.html">Commands and FAQ</a> <a href="https://github.com/ZStorm-7/sprigwatch">Source code</a> <a href="https://github.com/ZStorm-7/sprigwatch/issues">Report a problem</a> <a href="https://github.com/ZStorm-7/sprigwatch/blob/main/LICENSE">MIT license</a></p>
   </div>
 </footer>
 </body>
