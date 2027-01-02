@@ -1,8 +1,7 @@
 'use strict'
-// The drawings and the movement: plants, drifting specks, hills that slide, a vine that tracks how far you have read.
+// The drawings: plants, a few night specks, and a line that tracks how far you have read.
 ;(() => {
   const NS = 'http://www.w3.org/2000/svg'
-  const still = matchMedia('(prefers-reduced-motion: reduce)')
   const shape = (tag, attrs, ...kids) => {
     const node = document.createElementNS(NS, tag)
     for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v)
@@ -28,9 +27,6 @@
     }
     if (flower) parts.push(daisy(top.x, top.y, 13))
     const sway = shape('g', { class: 'sway' }, ...parts)
-    sway.style.transformOrigin = `${x}px ${base}px`
-    sway.style.animationDelay = `${-rnd(0, 6)}s`
-    sway.style.animationDuration = `${rnd(5, 8)}s`
     return sway
   }
 
@@ -64,73 +60,39 @@
   }
 
   for (const host of document.querySelectorAll('[data-specks]')) {
-    for (let i = 0; i < Number(host.dataset.specks); i++) {
+    for (let i = 0; i < Math.round(Number(host.dataset.specks) / 3); i++) {
       const dot = document.createElement('i')
-      dot.style.cssText = `left:${rnd(0, 100)}%;top:${rnd(0, 82)}%;--size:${rnd(3, 7)}px;--time:${rnd(6, 13)}s;--wait:${-rnd(0, 12)}s;--drift:${rnd(-50, 50)}px`
+      dot.style.cssText = `left:${rnd(0, 100)}%;top:${rnd(0, 82)}%;--size:${rnd(3, 7)}px;--time:${rnd(6, 13)}s;--wait:${-rnd(0, 12)}s`
       host.append(dot)
     }
   }
 
-  // ---------- movement that follows the reader ----------
+  // ---------- where you are on the page ----------
   const bar = document.querySelector('.progress i')
-  const hills = [...document.querySelectorAll('[data-depth]')]
-  const sun = document.querySelector('.sun')
   const links = [...document.querySelectorAll('nav a[href^="#"]')]
+  const sections = [...document.querySelectorAll('section[id]')]
   let booked = false
   function moved() {
     booked = false
     const room = document.documentElement.scrollHeight - innerHeight
     bar.style.transform = `scaleX(${room > 0 ? scrollY / room : 0})`
-    const line = innerHeight / 3
     let here = ''
-    for (const section of document.querySelectorAll('section[id]')) if (section.getBoundingClientRect().top < line) here = section.id
+    for (const section of sections) if (section.getBoundingClientRect().top < innerHeight / 3) here = section.id
     for (const link of links) link.classList.toggle('here', link.hash === `#${here}`)
-    if (still.matches || scrollY > innerHeight * 1.4) return
-    for (const hill of hills) hill.style.transform = `translateY(${scrollY * Number(hill.dataset.depth)}px)`
-    sun.style.translate = `0 ${scrollY * 0.22}px`
   }
   addEventListener('scroll', () => {
     if (!booked) booked = requestAnimationFrame(moved)
   }, { passive: true })
   moved()
 
-  /** Cards lean toward the pointer, and light follows it across them. */
-  for (const card of document.querySelectorAll('.cards article, .cmd, .growth li')) {
-    card.addEventListener('pointermove', e => {
-      if (still.matches || e.pointerType !== 'mouse') return
-      const box = card.getBoundingClientRect()
-      const x = (e.clientX - box.left) / box.width
-      const y = (e.clientY - box.top) / box.height
-      card.style.setProperty('--x', `${x * 100}%`)
-      card.style.setProperty('--y', `${y * 100}%`)
-      if (!card.classList.contains('cmd')) card.style.transform = `perspective(700px) rotateX(${(0.5 - y) * 7}deg) rotateY(${(x - 0.5) * 7}deg) translateY(-4px)`
+  // The plants of the growth story appear when reached.
+  const row = document.querySelector('.growth')
+  if (row && 'IntersectionObserver' in window) {
+    const seen = new IntersectionObserver(found => {
+      if (!found.some(one => one.isIntersecting)) return
+      row.classList.add('drawn')
+      seen.disconnect()
     })
-    card.addEventListener('pointerleave', () => (card.style.transform = ''))
-  }
-
-  /** A few leaves fly from whatever was pressed. */
-  document.addEventListener('click', e => {
-    const button = e.target.closest('.btn, .dots button, .tabs button, .mode')
-    if (!button || still.matches || !e.clientX) return
-    for (let i = 0; i < 9; i++) {
-      const bit = document.createElement('span')
-      bit.className = 'fly'
-      bit.style.left = `${e.clientX}px`
-      bit.style.top = `${e.clientY}px`
-      document.body.append(bit)
-      const turn = (Math.PI * 2 * i) / 9
-      const far = 34 + (i % 3) * 14
-      bit.animate([{ transform: 'translate(-50%, -50%) scale(.4)', opacity: 1 }, { transform: `translate(${Math.cos(turn) * far}px, ${Math.sin(turn) * far + 26}px) rotate(${i * 80}deg)`, opacity: 0 }], { duration: 800, easing: 'cubic-bezier(.2, .7, .4, 1)' }).finished.then(() => bit.remove(), () => bit.remove())
-    }
-  })
-
-  // The growth line and the headings' underlines are drawn when reached.
-  const seen = new IntersectionObserver(found => {
-    for (const one of found) {
-      if (!one.isIntersecting) continue
-      one.target.classList.add('drawn')
-      seen.unobserve(one.target)
-    }
-  }, { threshold: 0.25 })
-  document.querySelectorAll('section h2, .growth').forEach(node => seen.observe(node))
+    seen.observe(row)
+  } else row?.classList.add('drawn')
 })()

@@ -63,7 +63,7 @@ function hold(on) {
 pause.addEventListener('click', () => hold(!held))
 setInterval(() => {
   if (!held && !calm.matches && !stage.matches(':hover, :focus-within')) turn(at + 1)
-}, 3200)
+}, 6000)
 
 // ---------- command groups ----------
 const tabs = [...document.querySelectorAll('[role="tab"]')]
@@ -97,7 +97,7 @@ if ('IntersectionObserver' in window) {
     }
   })
   document.documentElement.classList.add('js')
-  document.querySelectorAll('.cards article, section h2, .shot, .window').forEach(node => {
+  document.querySelectorAll('.cards article').forEach(node => {
     node.classList.add('reveal')
     watch.observe(node)
   })
